@@ -117,6 +117,10 @@ def localbusiness() -> dict:
         ),
         "url": f"{BASE_URL}/",
         "telephone": "+5516981834327",
+        "sameAs": [
+            "https://www.instagram.com/nowservicefranca/",
+            "https://www.facebook.com/profile.php?id=61594279160366",
+        ],
         "address": {
             "@type": "PostalAddress",
             "addressLocality": "Franca",

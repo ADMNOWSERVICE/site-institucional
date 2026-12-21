@@ -31,6 +31,12 @@ def brl(valor: str) -> str:
     return f"R$ {int(inteiro):,}".replace(",", ".") + f",{dec}"
 
 
+SAME_AS = [
+    "https://www.instagram.com/nowservicefranca/",
+    "https://www.facebook.com/profile.php?id=61594279160366",
+]
+
+
 with open(CSV, encoding="utf-8-sig", newline="") as f:
     produtos = list(csv.DictReader(f))
 
@@ -55,6 +61,8 @@ schemas_catalogo = [
 ]
 tipos_catalogo = {s.get("@type") for s in schemas_catalogo}
 ok({"ItemList", "LocalBusiness", "BreadcrumbList"} <= tipos_catalogo, f"schemas do catálogo: {tipos_catalogo}")
+lb_catalogo = next(s for s in schemas_catalogo if s.get("@type") == "LocalBusiness")
+ok(lb_catalogo.get("sameAs") == SAME_AS, "LocalBusiness do catálogo sem sameAs correto")
 item_list = next(s for s in schemas_catalogo if s.get("@type") == "ItemList")
 ok(len(item_list.get("itemListElement", [])) == len(produtos), "ItemList com contagem errada")
 
@@ -148,6 +156,8 @@ for p in produtos:
     ok(product.get("offers", {}).get("priceCurrency") == "BRL", f"{slug}: moeda divergente")
     ok(product.get("offers", {}).get("availability") == "https://schema.org/PreOrder", f"{slug}: disponibilidade divergente")
     ok("aggregateRating" not in json.dumps(product), f"{slug}: aggregateRating inventado")
+    lb = next((s for s in schemas if s.get("@type") == "LocalBusiness"), {})
+    ok(lb.get("sameAs") == SAME_AS, f"{slug}: LocalBusiness sem sameAs correto")
     faq = next((s for s in schemas if s.get("@type") == "FAQPage"), {})
     ok(len(faq.get("mainEntity", [])) == 6, f"{slug}: FAQ schema com contagem errada")
 
@@ -187,6 +197,12 @@ ok('id="produto-modal"' in catalogo and 'role="dialog"' in catalogo and 'aria-mo
 
 # Home
 home = (ROOT / "index.html").read_text(encoding="utf-8")
+home_schemas = [
+    json.loads(s)
+    for s in re.findall(r'<script type="application/ld\+json">(.*?)</script>', home, re.S)
+]
+home_lb = next((s for s in home_schemas if s.get("@type") == "LocalBusiness"), {})
+ok(home_lb.get("sameAs") == SAME_AS, "home: LocalBusiness sem sameAs correto")
 ok('href="/fechaduras-digitais-franca/"' in home, "home: link Produtos/banner ausente")
 ok((ROOT / "assets" / "catalogo" / "fechadura-digital-intelbras-mfr-1001-franca.jpg").exists(), "home: imagem do banner ausente")
 ok("5516982142629" not in home, "home: telefone antigo presente")
