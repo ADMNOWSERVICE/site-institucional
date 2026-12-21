@@ -1,0 +1,828 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Gerador do catálogo de fechaduras do site institucional Now Service.
+
+Lê o CSV (fonte única de dados) e as fotos, e escreve no site estático:
+
+  - assets/catalogo/<slug>.jpg          fotos com nome de arquivo de SEO
+  - fechaduras-digitais-franca/index.html   catálogo (grade + modal)
+  - <slug>/index.html                   página individual de cada produto
+  - sitemap.xml e robots.txt
+
+Uso (na raiz do repositório do site):
+  python gerador/gerar_catalogo.py
+  python gerador/gerar_catalogo.py --fotos "C:/caminho/da/pasta"
+
+Requer Pillow (pip install pillow).
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import html
+import json
+import unicodedata
+from pathlib import Path
+from urllib.parse import quote
+
+from PIL import Image, ImageOps
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE_URL = "https://nowservice.com.br"
+WHATSAPP = "5516981834327"
+WHATS_NUM = "(16) 98183-4327"
+CATALOGO_PATH = "/fechaduras-digitais-franca/"
+CATALOGO_URL = f"{BASE_URL}{CATALOGO_PATH}"
+CSV_PADRAO = Path(__file__).resolve().parent / "catalogo-completo-site.csv"
+FOTOS_PADRAO = ROOT.parent / "now-service-catalogo-fonte"
+
+GRUPOS = [
+    ("sobrepor", "Sobrepor"),
+    ("embutir", "Embutir"),
+    ("porta-de-vidro", "Porta de vidro"),
+    ("moveis", "Móveis"),
+]
+
+REGRAS = [
+    "O preço já inclui produto + instalação + configuração (móveis: produto + colocação). "
+    "Fechamento pelo WhatsApp, sem pagamento online.",
+    "Sob encomenda: o cliente escolhe o modelo, a empresa encomenda e agenda a instalação em até "
+    "uma semana após a confirmação. Não há instalação no mesmo dia nem no dia seguinte.",
+    "Área: Franca/SP e região, num raio de 100 km. A empresa leva o produto e instala na casa do "
+    "cliente; não envia produto pelos Correios.",
+    "Horários: segunda a sexta, das 7h às 20h; sábado, das 7h às 13h; domingo e feriados não atende.",
+    "Devolução em 7 dias (a empresa retira o produto). Garantia de instalação de 90 dias da Now "
+    "Service; depois vale a garantia de fabricação do fabricante, acionada pelo cliente.",
+]
+EXTRA = (
+    "Também instalamos fechadura que você já comprou (a partir de R$ 150,00) e fazemos manutenção "
+    "(orçamento pelo WhatsApp)."
+)
+
+HEADER_MSG = "Olá, gostaria de solicitar um serviço da Now Service."
+FLUTUANTE_MSG = "Olá, gostaria de falar com a Now Service."
+
+
+def esc(valor) -> str:
+    return html.escape(str(valor), quote=True)
+
+
+def norm_txt(valor) -> str:
+    texto = unicodedata.normalize("NFKD", str(valor))
+    return "".join(c for c in texto if not unicodedata.combining(c)).lower().strip()
+
+
+def brl(valor) -> str:
+    """Formata o valor exato do CSV em pt-BR, sem recalcular nada."""
+    bruto = str(valor).strip()
+    if "." in bruto:
+        inteiro, dec = bruto.split(".", 1)
+        dec = (dec + "00")[:2]
+    else:
+        inteiro, dec = bruto, "00"
+    return f"R$ {int(inteiro):,}".replace(",", ".") + f",{dec}"
+
+
+def zap(mensagem: str) -> str:
+    return f"https://wa.me/{WHATSAPP}?text={quote(mensagem, safe='')}"
+
+
+def grupo_tipo(tipo: str) -> str:
+    t = norm_txt(tipo)
+    if "moveis" in t:
+        return "moveis"
+    if "vidro" in t:
+        return "porta-de-vidro"
+    if "sobrepor" in t:
+        return "sobrepor"
+    return "embutir"
+
+
+def jsonld_script(obj) -> str:
+    texto = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return f'<script type="application/ld+json">{texto}</script>'
+
+
+def localbusiness() -> dict:
+    return {
+        "@context": "https://schema.org",
+        "@type": "LocalBusiness",
+        "@id": f"{BASE_URL}/#localbusiness",
+        "name": "Now Service",
+        "description": (
+            "Instalação profissional de fechaduras digitais, produtos inteligentes, câmeras Wi-Fi, "
+            "automação de portão e carregadores veiculares em Franca e região."
+        ),
+        "url": f"{BASE_URL}/",
+        "telephone": "+5516981834327",
+        "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Franca",
+            "addressRegion": "SP",
+            "addressCountry": "BR",
+        },
+        "areaServed": {
+            "@type": "GeoCircle",
+            "geoMidpoint": {
+                "@type": "GeoCoordinates",
+                "latitude": -20.5386,
+                "longitude": -47.4008,
+            },
+            "geoRadius": 100000,
+        },
+        "openingHoursSpecification": [
+            {
+                "@type": "OpeningHoursSpecification",
+                "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+                "opens": "07:00",
+                "closes": "20:00",
+            },
+            {
+                "@type": "OpeningHoursSpecification",
+                "dayOfWeek": "Saturday",
+                "opens": "07:00",
+                "closes": "13:00",
+            },
+        ],
+    }
+
+
+def head_html(titulo, descricao, canonical, og_tipo, og_imagem, og_imagem_alt, jsonlds) -> str:
+    scripts = "\n    ".join(jsonld_script(obj) for obj in jsonlds)
+    return f'''<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{esc(titulo)}</title>
+    <meta name="description" content="{esc(descricao)}" />
+    <meta name="robots" content="index,follow" />
+    <meta name="theme-color" content="#050505" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="canonical" href="{esc(canonical)}" />
+    <meta property="og:type" content="{esc(og_tipo)}" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Now Service" />
+    <meta property="og:title" content="{esc(titulo)}" />
+    <meta property="og:description" content="{esc(descricao)}" />
+    <meta property="og:url" content="{esc(canonical)}" />
+    <meta property="og:image" content="{esc(og_imagem)}" />
+    <meta property="og:image:alt" content="{esc(og_imagem_alt)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="{esc(titulo)}" />
+    <meta name="twitter:description" content="{esc(descricao)}" />
+    <meta name="twitter:image" content="{esc(og_imagem)}" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/brand.css" />
+    <link rel="stylesheet" href="/catalogo.css" />
+    {scripts}
+  </head>'''
+
+
+def nav_link(href, label, chave, ativo):
+    classe = ' class="active"' if ativo == chave else ""
+    aria = ' aria-current="page"' if ativo == chave else ""
+    return f'<a{classe} href="{href}"{aria}>{label}</a>'
+
+
+def header_html(ativo="produtos") -> str:
+    return f'''<header class="site-header" id="inicio">
+      <a class="brand" href="/" aria-label="Now Service - início"><img src="/assets/logo-now-service-oficial.png" alt="Now Service" width="178" height="60" /></a>
+      <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-principal">☰</button>
+      <nav class="navigation" id="menu-principal" aria-label="Navegação principal">
+        {nav_link("/", "Início", "inicio", ativo)}
+        {nav_link("/#servicos", "Soluções", "solucoes", ativo)}
+        {nav_link(CATALOGO_PATH, "Produtos", "produtos", ativo)}
+        {nav_link("/#como-funciona", "Como funciona", "como", ativo)}
+        {nav_link("/#contato", "Contato", "contato", ativo)}
+      </nav>
+      <a class="button button-header" href="{zap(HEADER_MSG)}">Solicitar serviço <span>↗</span></a>
+    </header>'''
+
+
+def footer_html() -> str:
+    return f'''<footer class="footer">
+      <a class="brand" href="/" aria-label="Now Service - início"><img src="/assets/logo-now-service-oficial.png" alt="Now Service" width="178" height="60" /></a>
+      <p>Tecnologia instalada na sua casa.</p>
+      <div>
+        <a href="/#servicos">Soluções</a>
+        <a href="{CATALOGO_PATH}">Produtos</a>
+        <a href="/#como-funciona">Como funciona</a>
+        <a href="{zap(FLUTUANTE_MSG)}">WhatsApp</a>
+        <a href="mailto:atendimento@nowservice.com.br">E-mail</a>
+      </div>
+      <small>Contato: <a href="mailto:atendimento@nowservice.com.br">atendimento@nowservice.com.br</a> · Região de atendimento: <strong>Franca, São Paulo</strong> · © 2026 Now Service. Todos os direitos reservados.</small>
+    </footer>'''
+
+
+def whatsapp_flutuante_html() -> str:
+    return f'''<a class="whatsapp-flutuante" href="{zap(FLUTUANTE_MSG)}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp com a Now Service">
+      <svg viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z"/></svg>
+    </a>'''
+
+
+def derivar(produto: dict, dims: dict) -> dict:
+    marca = produto["marca"].strip()
+    modelo = produto["modelo"].strip()
+    slug = produto["slug_sugerido"].strip()
+    tipo = produto["tipo"].strip()
+    codigo = produto["codigo"].strip()
+    grupo = grupo_tipo(tipo)
+    movel = grupo == "moveis"
+    verbo = "colocada" if movel else "instalada"
+
+    produto_nome = (
+        f"Fechadura Eletrônica para Móveis {marca} {modelo}"
+        if movel
+        else f"Fechadura Digital {marca} {modelo}"
+    )
+    h1 = (
+        f"Fechadura Eletrônica para Móveis {marca} {modelo} Colocada em Franca"
+        if movel
+        else f"Fechadura Digital {marca} {modelo} Instalada em Franca"
+    )
+    title = (
+        f"Fechadura para Móveis {marca} {modelo} em Franca | Now Service"
+        if movel
+        else f"Fechadura Digital {marca} {modelo} Instalada em Franca | Now Service"
+    )
+    parcela = brl(produto["parcela_12x"])
+    avista = brl(produto["preco_avista"])
+    total = brl(produto["preco_total"])
+
+    if movel:
+        meta = (
+            f"Fechadura {marca} {modelo} colocada em Franca e região (100 km): 12x de {parcela} ou "
+            f"{avista} à vista, já colocada. Compre pelo WhatsApp {WHATS_NUM}."
+        )
+    else:
+        meta = (
+            f"Fechadura digital {marca} {modelo} instalada em Franca e região (100 km): 12x de "
+            f"{parcela} ou {avista} à vista, já instalada. Compre pelo WhatsApp {WHATS_NUM}."
+        )
+
+    alt_base = (
+        f"Fechadura eletrônica para móveis {marca} {modelo} colocada em Franca pela Now Service"
+        if movel
+        else f"Fechadura digital {marca} {modelo} instalada em Franca pela Now Service"
+    )
+    sufixos = ["", " — vista frontal", " — instalada no móvel" if movel else " — instalada na porta"]
+
+    imagens = []
+    for idx, chave in enumerate(("foto", "foto2", "foto3")):
+        rel = produto[chave].strip()
+        if not rel:
+            continue
+        nome = f"{slug}.jpg" if idx == 0 else f"{slug}-{idx + 1}.jpg"
+        largura, altura = dims[nome]
+        imagens.append(
+            {
+                "src": f"/assets/catalogo/{nome}",
+                "abs": f"{BASE_URL}/assets/catalogo/{nome}",
+                "alt": alt_base + sufixos[idx],
+                "width": largura,
+                "height": altura,
+            }
+        )
+
+    mensagem = (
+        f"Olá! Vi no site a fechadura {marca} {modelo} (12x de {parcela} ou {avista} à vista, "
+        f"já {verbo}) e quero comprar. Pode me passar os detalhes?"
+    )
+
+    return {
+        "slug": slug,
+        "marca": marca,
+        "modelo": modelo,
+        "tipo": tipo,
+        "codigo": codigo,
+        "grupo": grupo,
+        "movel": movel,
+        "verbo": verbo,
+        "selo": "JÁ COLOCADA" if movel else "JÁ INSTALADA",
+        "produto_nome": produto_nome,
+        "h1": h1,
+        "title": title,
+        "meta": meta,
+        "parcela": parcela,
+        "avista": avista,
+        "total": total,
+        "linha12x": f"12x no cartão · à vista {avista}",
+        "apoio": (
+            f"Preço final já {verbo} e configurada: {total} "
+            f"({'produto + colocação' if movel else 'produto + instalação'})."
+        ),
+        "whatsapp": zap(mensagem),
+        "imagens": imagens,
+        "recursos": [r.strip() for r in produto["recursos"].split(";") if r.strip()],
+        "canonical": f"{BASE_URL}/{slug}/",
+        "path": f"/{slug}/",
+    }
+
+
+def faqs_de(info: dict) -> list[tuple[str, str]]:
+    marca, modelo = info["marca"], info["modelo"]
+    if info["movel"]:
+        q1 = f"O preço da {marca} {modelo} já inclui a colocação?"
+        a1 = "Sim, é o preço final: produto + colocação, em Franca e região (raio de 100 km)."
+    else:
+        q1 = f"O preço da {marca} {modelo} já inclui a instalação?"
+        a1 = "Sim, é o preço final: fechadura + instalação + configuração, em Franca e região (raio de 100 km)."
+    return [
+        (q1, a1),
+        (
+            "Vocês têm em estoque? Em quanto tempo instalam?",
+            "Trabalhamos sob encomenda: após a confirmação no WhatsApp, a instalação é agendada em até uma semana.",
+        ),
+        (
+            "Posso parcelar?",
+            "Sim, em 12x no cartão pelo valor em destaque, ou à vista com 5% a menos.",
+        ),
+        (
+            "Quais cidades vocês atendem?",
+            "Franca/SP e região, num raio de 100 km. Em dúvida, confirma no WhatsApp.",
+        ),
+        (
+            "E a garantia?",
+            "Garantia de instalação de 90 dias da Now Service e, depois, a garantia de fabricação do "
+            "fabricante. Devolução em 7 dias, com retirada pela empresa.",
+        ),
+        (
+            "Já comprei minha fechadura na internet. Vocês instalam?",
+            "Instalamos qualquer marca, a partir de R$ 150,00. Chama no WhatsApp com o modelo e uma foto da porta.",
+        ),
+    ]
+
+
+def card_html(produto: dict, info: dict, ordem: int, heading: str = "h2") -> str:
+    img = info["imagens"][0]
+    busca = norm_txt(
+        f"{produto['marca']} {produto['modelo']} {produto['codigo']} {produto['titulo']}"
+    )
+    return f'''<a class="produto-card" href="{esc(info['path'])}" data-slug="{esc(info['slug'])}" data-marca="{esc(info['marca'])}" data-tipo-grupo="{info['grupo']}" data-busca="{esc(busca)}" data-preco="{esc(produto['preco_total'].strip())}" data-ordem="{ordem}" aria-label="Ver detalhes: {esc(info['produto_nome'])}">
+            <div class="produto-card-foto">
+              <img src="{esc(img['src'])}" alt="{esc(img['alt'])}" width="{img['width']}" height="{img['height']}" loading="lazy" decoding="async" />
+              <span class="selo-instalada">{esc(info['selo'])}</span>
+            </div>
+            <div class="produto-card-corpo">
+              <p class="produto-marca">{esc(info['marca'])}</p>
+              <{heading} class="produto-modelo">{esc(info['modelo'])}</{heading}>
+              <p class="produto-vitrine">{esc(produto['titulo'].strip())}</p>
+              <div class="produto-card-preco">
+                <strong class="preco-parcela">{esc(info['parcela'])}</strong>
+                <span class="preco-detalhe">{esc(info['linha12x'])}</span>
+              </div>
+              <span class="button produto-card-botao">Ver detalhes <span>→</span></span>
+            </div>
+          </a>'''
+
+
+def catalogo_html(produtos: list[dict], infos: list[dict]) -> str:
+    cards = "\n".join(
+        card_html(p, infos[i], i + 1, heading="h2") for i, p in enumerate(produtos)
+    )
+
+    marcas = []
+    for p in produtos:
+        if p["marca"].strip() not in marcas:
+            marcas.append(p["marca"].strip())
+    chips = '<button type="button" class="chip" data-marca="todas" aria-pressed="true">Todas</button>' + "".join(
+        f'<button type="button" class="chip" data-marca="{esc(m)}" aria-pressed="false">{esc(m)}</button>'
+        for m in marcas
+    )
+    grupos_presentes = [g for g, _ in GRUPOS if any(i["grupo"] == g for i in infos)]
+    opcoes_tipo = '<option value="todos">Todos os tipos</option>' + "".join(
+        f'<option value="{g}">{label}</option>' for g, label in GRUPOS if g in grupos_presentes
+    )
+
+    item_list = {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "name": "Fechaduras Digitais Instaladas em Franca",
+        "url": CATALOGO_URL,
+        "numberOfItems": len(produtos),
+        "itemListElement": [
+            {
+                "@type": "ListItem",
+                "position": i + 1,
+                "url": infos[i]["canonical"],
+                "name": infos[i]["produto_nome"],
+            }
+            for i in range(len(produtos))
+        ],
+    }
+    breadcrumb = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Início", "item": f"{BASE_URL}/"},
+            {"@type": "ListItem", "position": 2, "name": "Produtos", "item": CATALOGO_URL},
+        ],
+    }
+
+    dados = {"catalogo": CATALOGO_PATH, "produtos": {}}
+    for p, info in zip(produtos, infos):
+        dados["produtos"][info["slug"]] = {
+            "slug": info["slug"],
+            "marca": info["marca"],
+            "modelo": info["modelo"],
+            "titulo": p["titulo"].strip(),
+            "descricao": p["descricao"].strip(),
+            "recursos": info["recursos"],
+            "tipo": info["tipo"],
+            "codigo": info["codigo"],
+            "selo": info["selo"],
+            "movel": info["movel"],
+            "url": info["path"],
+            "whatsapp": info["whatsapp"],
+            "parcela": info["parcela"],
+            "avista": info["avista"],
+            "total": info["total"],
+            "linha12x": info["linha12x"],
+            "apoio": info["apoio"],
+            "imagens": [
+                {
+                    "src": im["src"],
+                    "alt": im["alt"],
+                    "width": im["width"],
+                    "height": im["height"],
+                }
+                for im in info["imagens"]
+            ],
+            "regras": REGRAS,
+            "extra": EXTRA,
+        }
+    json_data = json.dumps(dados, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+    titulo = "Fechaduras Digitais Instaladas em Franca | Now Service"
+    descricao = (
+        "Fechaduras digitais Intelbras e Papaiz já instaladas em Franca e região, com instalação "
+        f"inclusa: 12x no cartão ou à vista. Compre pelo WhatsApp {WHATS_NUM}."
+    )
+    og_img = infos[0]["imagens"][0]
+
+    return f'''{head_html(titulo, descricao, CATALOGO_URL, "website", og_img["abs"], og_img["alt"], [localbusiness(), item_list, breadcrumb])}
+  <body>
+    {header_html("produtos")}
+
+    <main class="catalogo-pagina">
+      <nav class="breadcrumb-wrap" aria-label="Trilha de navegação">
+        <ol class="breadcrumb">
+          <li><a href="/">Início</a></li>
+          <li aria-current="page">Produtos</li>
+        </ol>
+      </nav>
+
+      <section class="catalogo-hero" aria-labelledby="catalogo-titulo">
+        <p class="eyebrow">Catálogo de fechaduras digitais</p>
+        <h1 id="catalogo-titulo">Fechaduras Digitais <em>Instaladas em Franca</em></h1>
+        <p class="catalogo-intro">Fechadura digital já instalada em Franca e região, num raio de 100 km. Trabalhamos sob encomenda: após a confirmação no WhatsApp, a instalação é agendada em até uma semana. O preço já inclui produto, instalação e configuração.</p>
+      </section>
+
+      <section class="catalogo-ferramentas" aria-label="Filtrar e ordenar produtos">
+        <div class="filtro-grupo filtro-marcas">
+          <span class="filtro-rotulo" id="rotulo-marca">Marca</span>
+          <div class="chips" role="group" aria-labelledby="rotulo-marca">{chips}</div>
+        </div>
+        <div class="filtro-grupo">
+          <label class="filtro-rotulo" for="filtro-tipo">Tipo</label>
+          <select id="filtro-tipo">{opcoes_tipo}</select>
+        </div>
+        <div class="filtro-grupo">
+          <label class="filtro-rotulo" for="filtro-busca">Buscar modelo</label>
+          <input id="filtro-busca" type="search" placeholder="Ex.: FR 101 V" autocomplete="off" />
+        </div>
+        <div class="filtro-grupo">
+          <label class="filtro-rotulo" for="filtro-ordenar">Ordenar por preço</label>
+          <select id="filtro-ordenar">
+            <option value="padrao">Relevância</option>
+            <option value="menor">Menor preço</option>
+            <option value="maior">Maior preço</option>
+          </select>
+        </div>
+      </section>
+
+      <p class="catalogo-contagem" id="catalogo-contagem" aria-live="polite">{len(produtos)} fechaduras</p>
+
+      <div class="catalogo-grade" id="catalogo-grade">
+{cards}
+      </div>
+
+      <p class="catalogo-vazio" id="catalogo-vazio" hidden>Nenhuma fechadura encontrada com esses filtros. <button type="button" class="link-botao" id="limpar-filtros">Limpar filtros</button></p>
+
+      <section class="catalogo-info" aria-labelledby="titulo-condicoes">
+        <h2 id="titulo-condicoes">Condições e regras</h2>
+        <ul class="lista-regras">
+          {"".join(f'<li>{esc(r)}</li>' for r in REGRAS)}
+        </ul>
+        <p class="catalogo-extra">{esc(EXTRA)}</p>
+      </section>
+    </main>
+
+    {footer_html()}
+    {whatsapp_flutuante_html()}
+
+    <div class="modal-overlay" id="produto-modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo" hidden>
+      <div class="modal-caixa">
+        <button type="button" class="modal-fechar" aria-label="Fechar">×</button>
+        <div class="modal-conteudo" id="modal-conteudo"></div>
+        <div class="modal-cta" id="modal-cta"></div>
+      </div>
+    </div>
+
+    <script id="catalogo-dados" type="application/json">{json_data}</script>
+    <script src="/catalogo.js" defer></script>
+  </body>
+</html>
+'''
+
+
+def relacionados_de(produto: dict, produtos: list[dict], infos: list[dict]) -> list[int]:
+    indice = {p["slug_sugerido"]: i for i, p in enumerate(produtos)}
+    atual = indice[produto["slug_sugerido"]]
+    preco = float(produto["preco_total"])
+    indice_atual = atual
+
+    def chave(i):
+        q = produtos[i]
+        mesma_marca = 0 if q["marca"] == produto["marca"] else 1
+        return (mesma_marca, abs(float(q["preco_total"]) - preco))
+
+    candidatos = [i for i in range(len(produtos)) if i != indice_atual]
+    candidatos.sort(key=chave)
+    return candidatos[:4]
+
+
+def produto_html(
+    produto: dict, info: dict, produtos: list[dict], infos: list[dict], relacionados: list[int]
+) -> str:
+    imagens = info["imagens"]
+    faqs = faqs_de(info)
+    galeria_principal = imagens[0]
+
+    thumbs = ""
+    if len(imagens) > 1:
+        botoes = []
+        for i, im in enumerate(imagens):
+            botoes.append(
+                f'<button type="button" class="galeria-thumb" data-src="{esc(im["src"])}" '
+                f'data-alt="{esc(im["alt"])}" data-width="{im["width"]}" data-height="{im["height"]}" '
+                f'aria-label="Ver foto {i + 1} de {len(imagens)}" aria-pressed="{"true" if i == 0 else "false"}">'
+                f'<img src="{esc(im["src"])}" alt="{esc(im["alt"])}" width="{im["width"]}" height="{im["height"]}" '
+                f'loading="lazy" decoding="async" /></button>'
+            )
+        thumbs = f'<div class="galeria-thumbs" role="group" aria-label="Fotos do produto">{"".join(botoes)}</div>'
+
+    recursos = "".join(f"<li>{esc(r)}</li>" for r in info["recursos"])
+    regras = "".join(f"<li>{esc(r)}</li>" for r in REGRAS)
+    faq_html = "".join(
+        f'<details><summary>{esc(q)}</summary><p>{esc(a)}</p></details>' for q, a in faqs
+    )
+
+    relacionados_html = []
+    for i in relacionados:
+        q = produtos[i]
+        qi = infos[i]
+        img = qi["imagens"][0]
+        relacionados_html.append(
+            f'<a class="relacionado-card" href="{esc(qi["path"])}">'
+            f'<img src="{esc(img["src"])}" alt="{esc(img["alt"])}" width="{img["width"]}" height="{img["height"]}" loading="lazy" decoding="async" />'
+            f'<span class="produto-marca">{esc(qi["marca"])}</span>'
+            f'<strong>{esc(qi["modelo"])}</strong>'
+            f'<span class="relacionado-parcela">{esc(qi["parcela"])}</span>'
+            f'<span class="relacionado-detalhe">12x no cartão · à vista {esc(qi["avista"])}</span>'
+            f"</a>"
+        )
+
+    product_schema = {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": info["produto_nome"],
+        "brand": {"@type": "Brand", "name": info["marca"]},
+        "sku": info["codigo"],
+        "description": produto["descricao"].strip(),
+        "image": [im["abs"] for im in imagens],
+        "url": info["canonical"],
+        "offers": {
+            "@type": "Offer",
+            "url": info["canonical"],
+            "price": produto["preco_total"].strip(),
+            "priceCurrency": "BRL",
+            "availability": "https://schema.org/PreOrder",
+            "itemCondition": "https://schema.org/NewCondition",
+            "seller": {
+                "@type": "Organization",
+                "name": "Now Service",
+                "url": f"{BASE_URL}/",
+                "telephone": "+5516981834327",
+            },
+        },
+    }
+    faq_schema = {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": q,
+                "acceptedAnswer": {"@type": "Answer", "text": a},
+            }
+            for q, a in faqs
+        ],
+    }
+    breadcrumb_schema = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Início", "item": f"{BASE_URL}/"},
+            {"@type": "ListItem", "position": 2, "name": "Produtos", "item": CATALOGO_URL},
+            {"@type": "ListItem", "position": 3, "name": f"{info['marca']} {info['modelo']}", "item": info["canonical"]},
+        ],
+    }
+
+    return f'''{head_html(info["title"], info["meta"], info["canonical"], "product", galeria_principal["abs"], galeria_principal["alt"], [product_schema, localbusiness(), faq_schema, breadcrumb_schema])}
+  <body>
+    {header_html("produtos")}
+
+    <main class="produto-pagina">
+      <nav class="breadcrumb-wrap" aria-label="Trilha de navegação">
+        <ol class="breadcrumb">
+          <li><a href="/">Início</a></li>
+          <li><a href="{CATALOGO_PATH}">Produtos</a></li>
+          <li aria-current="page">{esc(info["marca"])} {esc(info["modelo"])}</li>
+        </ol>
+      </nav>
+
+      <header class="produto-cabecalho">
+        <p class="produto-marca">{esc(info["marca"])}</p>
+        <h1>{esc(info["h1"])}</h1>
+        <p class="produto-vitrine">{esc(produto["titulo"].strip())}</p>
+      </header>
+
+      <div class="produto-topo">
+        <div class="produto-galeria">
+          <figure class="galeria-principal">
+            <span class="selo-instalada">{esc(info["selo"])}</span>
+            <img id="galeria-imagem" src="{esc(galeria_principal["src"])}" alt="{esc(galeria_principal["alt"])}" width="{galeria_principal["width"]}" height="{galeria_principal["height"]}" loading="eager" fetchpriority="high" decoding="async" />
+          </figure>
+          {thumbs}
+        </div>
+
+        <div class="produto-compra">
+          <div class="produto-preco-destaque">
+            <strong class="preco-parcela">{esc(info["parcela"])}</strong>
+            <span class="preco-detalhe">{esc(info["linha12x"])}</span>
+            <p class="preco-apoio">{esc(info["apoio"])}</p>
+          </div>
+          <a class="button produto-comprar" href="{esc(info["whatsapp"])}" target="_blank" rel="noopener">QUERO ESSA — COMPRAR NO WHATSAPP →</a>
+          <p class="produto-pagamento">Fechamento pelo WhatsApp, sem pagamento online. Sob encomenda: a instalação é agendada em até uma semana após a confirmação.</p>
+          <a class="link-produto" href="{CATALOGO_PATH}">← Ver todas as fechaduras digitais</a>
+        </div>
+      </div>
+
+      <section class="produto-secao" aria-labelledby="titulo-descricao">
+        <h2 id="titulo-descricao">Descrição</h2>
+        <p>{esc(produto["descricao"].strip())}</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-recursos">
+        <h2 id="titulo-recursos">Recursos</h2>
+        <ul class="lista-recursos">{recursos}</ul>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-ficha">
+        <h2 id="titulo-ficha">Ficha</h2>
+        <dl class="produto-ficha-lista">
+          <dt>Tipo de instalação</dt><dd>{esc(info["tipo"])}</dd>
+          <dt>Código</dt><dd>{esc(info["codigo"])}</dd>
+        </dl>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-regras">
+        <h2 id="titulo-regras">Regras e condições</h2>
+        <ul class="lista-regras">{regras}</ul>
+        <p class="produto-extra">{esc(EXTRA)}</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-faq">
+        <h2 id="titulo-faq">Perguntas frequentes</h2>
+        <div class="faq-lista">{faq_html}</div>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-relacionados">
+        <h2 id="titulo-relacionados">Modelos relacionados</h2>
+        <div class="relacionados-grid">{"".join(relacionados_html)}</div>
+      </section>
+
+      <section class="produto-cta-final" aria-labelledby="titulo-cta-final">
+        <h2 id="titulo-cta-final">Pronto para instalar?</h2>
+        <p>Fale no WhatsApp com o modelo {esc(info["marca"])} {esc(info["modelo"])} e receba os detalhes.</p>
+        <a class="button" href="{esc(info["whatsapp"])}" target="_blank" rel="noopener">QUERO ESSA — COMPRAR NO WHATSAPP →</a>
+      </section>
+    </main>
+
+    {footer_html()}
+    {whatsapp_flutuante_html()}
+    <script src="/catalogo.js" defer></script>
+  </body>
+</html>
+'''
+
+
+def otimizar_foto(origem: Path, destino: Path) -> tuple[int, int]:
+    with Image.open(origem) as original:
+        im = ImageOps.exif_transpose(original)
+        if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
+            rgb = Image.new("RGB", im.size, (255, 255, 255))
+            rgba = im.convert("RGBA")
+            rgb.paste(rgba, mask=rgba.split()[-1])
+            im = rgb
+        else:
+            im = im.convert("RGB")
+        if im.width > 1200:
+            nova_altura = round(im.height * 1200 / im.width)
+            im = im.resize((1200, nova_altura), Image.LANCZOS)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        im.save(destino, "JPEG", quality=82, optimize=True, progressive=True)
+        return im.width, im.height
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Gera o catálogo estático de fechaduras.")
+    parser.add_argument("--csv", default=str(CSV_PADRAO))
+    parser.add_argument("--fotos", default=str(FOTOS_PADRAO))
+    parser.add_argument("--site", default=str(ROOT))
+    args = parser.parse_args()
+
+    site = Path(args.site).resolve()
+    pasta_fotos = Path(args.fotos).resolve()
+
+    with open(args.csv, encoding="utf-8-sig", newline="") as arquivo:
+        produtos = list(csv.DictReader(arquivo))
+
+    if not produtos:
+        raise SystemExit("CSV vazio.")
+
+    slugs = [p["slug_sugerido"].strip() for p in produtos]
+    if len(set(slugs)) != len(slugs):
+        raise SystemExit("Há slug_sugerido repetido no CSV.")
+    for p in produtos:
+        for chave in ("marca", "modelo", "codigo", "tipo", "preco_total", "parcela_12x", "preco_avista", "foto", "titulo", "descricao", "recursos", "slug_sugerido"):
+            if not str(p.get(chave, "")).strip():
+                raise SystemExit(f"Campo vazio ({chave}) no produto {p.get('modelo')!r}")
+
+    out_assets = site / "assets" / "catalogo"
+    dims: dict[str, tuple[int, int]] = {}
+    print("Fotos:")
+    for p in produtos:
+        slug = p["slug_sugerido"].strip()
+        for idx, chave in enumerate(("foto", "foto2", "foto3")):
+            rel = p[chave].strip()
+            if not rel:
+                continue
+            origem = pasta_fotos / rel
+            if not origem.exists():
+                raise SystemExit(f"Foto ausente: {origem}")
+            nome = f"{slug}.jpg" if idx == 0 else f"{slug}-{idx + 1}.jpg"
+            dims[nome] = otimizar_foto(origem, out_assets / nome)
+            print(f"  {nome} {dims[nome][0]}x{dims[nome][1]}")
+
+    infos = [derivar(p, dims) for p in produtos]
+
+    catalogo_path = site / CATALOGO_PATH.strip("/") / "index.html"
+    catalogo_path.parent.mkdir(parents=True, exist_ok=True)
+    catalogo_path.write_text(catalogo_html(produtos, infos), encoding="utf-8")
+    print(f"Catálogo: {catalogo_path}")
+
+    for i, (p, info) in enumerate(zip(produtos, infos)):
+        relacionados = relacionados_de(p, produtos, infos)
+        pagina = site / info["slug"] / "index.html"
+        pagina.parent.mkdir(parents=True, exist_ok=True)
+        pagina.write_text(produto_html(p, info, produtos, infos, relacionados), encoding="utf-8")
+    print(f"Páginas de produto: {len(produtos)}")
+
+    hoje = dt.date.today().isoformat()
+    urls = [(f"{BASE_URL}/", "1.0"), (CATALOGO_URL, "0.9")]
+    urls += [(f"{info['canonical']}", "0.8") for info in infos]
+    sitemap = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for loc, prioridade in urls:
+        sitemap.append(
+            f"  <url><loc>{esc(loc)}</loc><lastmod>{hoje}</lastmod>"
+            f"<changefreq>weekly</changefreq><priority>{prioridade}</priority></url>"
+        )
+    sitemap.append("</urlset>")
+    (site / "sitemap.xml").write_text("\n".join(sitemap) + "\n", encoding="utf-8")
+
+    robots = f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n"
+    (site / "robots.txt").write_text(robots, encoding="utf-8")
+    print(f"Sitemap: {len(urls)} URLs; robots.txt escrito.")
+
+
+if __name__ == "__main__":
+    main()
