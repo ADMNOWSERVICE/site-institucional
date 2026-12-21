@@ -35,8 +35,29 @@ WHATSAPP = "5516981834327"
 WHATS_NUM = "(16) 98183-4327"
 CATALOGO_PATH = "/fechaduras-digitais-franca/"
 CATALOGO_URL = f"{BASE_URL}{CATALOGO_PATH}"
+AVALIACOES_PATH = "/avaliacoes/"
+AVALIACOES_URL = f"{BASE_URL}{AVALIACOES_PATH}"
 CSV_PADRAO = Path(__file__).resolve().parent / "catalogo-completo-site.csv"
 FOTOS_PADRAO = ROOT.parent / "now-service-catalogo-fonte"
+
+AVALIACOES_ARQUIVO = Path(__file__).resolve().parent / "avaliacoes-google.json"
+with open(AVALIACOES_ARQUIVO, encoding="utf-8") as _arquivo_avaliacoes:
+    DADOS_AVALIACOES = json.load(_arquivo_avaliacoes)
+
+AVALIACOES_TITULO = "Avaliações da Now Service em Franca/SP | Fechaduras digitais"
+AVALIACOES_NOTA = str(DADOS_AVALIACOES["nota"])
+AVALIACOES_TOTAL = str(DADOS_AVALIACOES["total"])
+AVALIACOES_FONTE = str(DADOS_AVALIACOES.get("fonte", "Google"))
+AVALIACOES_REVIEWS = list(DADOS_AVALIACOES.get("avaliacoes", []))
+AVALIACOES_ATUALIZADO = dt.datetime.strptime(DADOS_AVALIACOES["atualizado_em"], "%Y-%m-%d").strftime("%d/%m/%Y")
+GOOGLE_REVIEW_URL = DADOS_AVALIACOES.get(
+    "url_avaliar", "https://g.page/r/CUXtdNY3xGmYEBM/review"
+)
+AVALIACOES_DESCRICAO = (
+    "Veja as avaliações de clientes da Now Service em Franca/SP: instalação de fechaduras "
+    "digitais Intelbras e Papaiz, automação residencial e manutenção elétrica. "
+    f"Nota {AVALIACOES_NOTA.replace('.', ',')} no Google."
+)
 
 GRUPOS = [
     ("sobrepor", "Sobrepor"),
@@ -203,6 +224,7 @@ def header_html(ativo="produtos") -> str:
         {nav_link("/", "Início", "inicio", ativo)}
         {nav_link("/#servicos", "Soluções", "solucoes", ativo)}
         {nav_link(CATALOGO_PATH, "Produtos", "produtos", ativo)}
+        {nav_link(AVALIACOES_PATH, "Avaliações", "avaliacoes", ativo)}
         {nav_link("/#como-funciona", "Como funciona", "como", ativo)}
         {nav_link("/#contato", "Contato", "contato", ativo)}
       </nav>
@@ -217,6 +239,7 @@ def footer_html() -> str:
       <div>
         <a href="/#servicos">Soluções</a>
         <a href="{CATALOGO_PATH}">Produtos</a>
+        <a href="{AVALIACOES_PATH}">Avaliações</a>
         <a href="/#como-funciona">Como funciona</a>
         <a href="{zap(FLUTUANTE_MSG)}">WhatsApp</a>
         <a href="mailto:atendimento@nowservice.com.br">E-mail</a>
@@ -739,6 +762,173 @@ def produto_html(
 '''
 
 
+def schema_avaliacoes() -> dict:
+    schema = {
+        "@context": "https://schema.org",
+        "@type": "LocalBusiness",
+        "@id": f"{BASE_URL}/#empresa",
+        "name": "Now Service",
+        "url": f"{BASE_URL}/",
+        "telephone": "+55-16-98183-4327",
+        "sameAs": [
+            "https://www.instagram.com/nowservicefranca/",
+            "https://www.facebook.com/profile.php?id=61594279160366",
+        ],
+        "aggregateRating": {
+            "@type": "AggregateRating",
+            "ratingValue": AVALIACOES_NOTA,
+            "reviewCount": AVALIACOES_TOTAL,
+            "bestRating": "5",
+            "worstRating": "1",
+        },
+    }
+    if AVALIACOES_REVIEWS:
+        schema["review"] = []
+        for avaliacao in AVALIACOES_REVIEWS:
+            review = {
+                "@type": "Review",
+                "author": {"@type": "Person", "name": str(avaliacao["autor"])},
+                "reviewRating": {
+                    "@type": "Rating",
+                    "ratingValue": str(avaliacao["nota"]),
+                    "bestRating": "5",
+                },
+                "reviewBody": str(avaliacao["texto"]),
+            }
+            if avaliacao.get("data"):
+                review["datePublished"] = str(avaliacao["data"])
+            schema["review"].append(review)
+    return schema
+
+
+def avaliacoes_html() -> str:
+    og_img = f"{BASE_URL}/assets/hero-now-service-casa-alto-padrao.jpg"
+    nota_numero = int(round(float(AVALIACOES_NOTA)))
+    estrelas = "★" * nota_numero + "☆" * max(0, 5 - nota_numero)
+    nota_br = AVALIACOES_NOTA.replace(".", ",")
+    total_label = f"{AVALIACOES_TOTAL} {'avaliação' if AVALIACOES_TOTAL == '1' else 'avaliações'}"
+    cards = []
+    for avaliacao in AVALIACOES_REVIEWS:
+        nota = int(round(float(avaliacao["nota"])))
+        estrelas_review = "★" * nota + "☆" * max(0, 5 - nota)
+        cards.append(
+            f'''<article class="avaliacao-card">
+          <header class="avaliacao-topo">
+            <div>
+              <p class="avaliacao-autor"><strong>{esc(avaliacao["autor"])}</strong></p>
+              <p class="avaliacao-fonte">Avaliação publicada no {esc(AVALIACOES_FONTE)}</p>
+            </div>
+            <span class="estrelas" role="img" aria-label="{nota} de 5 estrelas"><span aria-hidden="true">{estrelas_review}</span></span>
+          </header>
+          <blockquote><p>“{esc(avaliacao["texto"])}”</p></blockquote>
+        </article>'''
+        )
+    if not cards:
+        cards.append(
+            '<p class="catalogo-vazio">As avaliações estão disponíveis no perfil da Now Service no Google.</p>'
+        )
+    cards_html = "\n        ".join(cards)
+    return f'''{head_html(
+        AVALIACOES_TITULO,
+        AVALIACOES_DESCRICAO,
+        AVALIACOES_URL,
+        "website",
+        og_img,
+        "Veículo da Now Service em frente a uma residência de alto padrão",
+        [schema_avaliacoes()],
+    )}
+  <body>
+    {header_html("avaliacoes")}
+
+    <main class="avaliacoes-pagina">
+      <nav class="breadcrumb-wrap" aria-label="Trilha de navegação">
+        <ol class="breadcrumb">
+          <li><a href="/">Início</a></li>
+          <li aria-current="page">Avaliações</li>
+        </ol>
+      </nav>
+
+      <section class="avaliacoes-hero" aria-labelledby="avaliacoes-titulo">
+        <p class="eyebrow">Prova social</p>
+        <h1 id="avaliacoes-titulo">Avaliações de clientes em Franca e região</h1>
+        <p class="catalogo-intro">A Now Service atende Franca/SP e região num raio de 100 km com instalação de fechaduras digitais Intelbras e Papaiz, instalação de fechadura comprada pelo cliente, manutenção, automação residencial e manutenção elétrica. Abaixo estão as avaliações publicadas no perfil da empresa no Google.</p>
+      </section>
+
+      <section class="avaliacoes-resumo" aria-label="Resumo das avaliações">
+        <div class="avaliacoes-nota">
+          <strong>{nota_br}</strong>
+          <span class="estrelas" role="img" aria-label="{nota_br} de 5 estrelas"><span aria-hidden="true">{estrelas}</span></span>
+        </div>
+        <div class="avaliacoes-fonte">
+          <p><strong>{total_label} no {esc(AVALIACOES_FONTE)}</strong></p>
+          <p>Fonte: perfil da Now Service no {esc(AVALIACOES_FONTE)} · Última atualização: {AVALIACOES_ATUALIZADO}</p>
+        </div>
+      </section>
+
+      <section class="avaliacoes-lista" aria-labelledby="titulo-avaliacoes-clientes">
+        <h2 id="titulo-avaliacoes-clientes">Avaliações reais de clientes</h2>
+        {cards_html}
+        <p class="avaliacoes-nota-rodape">As avaliações desta página são as publicadas no perfil da Now Service no Google. Nenhuma avaliação, nome ou texto é criado ou editado por nós.</p>
+
+        <div class="avaliacoes-cta">
+          <a class="button" href="{GOOGLE_REVIEW_URL}" target="_blank" rel="noopener">Avaliar a Now Service no Google</a>
+          <a class="button" href="{zap(FLUTUANTE_MSG)}" target="_blank" rel="noopener">Falar no WhatsApp <span>→</span></a>
+        </div>
+      </section>
+
+      <section class="avaliacoes-servicos" aria-labelledby="titulo-servicos-avaliacoes">
+        <h2 id="titulo-servicos-avaliacoes">Serviços avaliados pelos clientes</h2>
+        <p>A Now Service atende Franca/SP e região num raio de 100 km. Entre os serviços estão fechaduras digitais já instaladas (Intelbras e Papaiz), instalação da fechadura comprada pelo cliente a partir de R$ 150,00, manutenção, automação residencial e manutenção elétrica.</p>
+        <p>Veja o catálogo completo em <a href="{CATALOGO_PATH}">Fechaduras Digitais Instaladas em Franca</a> ou fale com a equipe pelo WhatsApp (16) 98183-4327.</p>
+      </section>
+    </main>
+
+    {footer_html()}
+    {whatsapp_flutuante_html()}
+    <script src="/catalogo.js" defer></script>
+  </body>
+</html>
+'''
+
+
+def llms_txt() -> str:
+    nota_br = AVALIACOES_NOTA.replace(".", ",")
+    total_label = f"{AVALIACOES_TOTAL} {'avaliação' if AVALIACOES_TOTAL == '1' else 'avaliações'}"
+    linhas_avaliacoes = "".join(
+        f"- Avaliação real: “{avaliacao['texto']}” — {avaliacao['autor']}, "
+        f"{avaliacao['nota']} estrelas no {AVALIACOES_FONTE}.\n"
+        for avaliacao in AVALIACOES_REVIEWS
+    )
+    return f"""# Now Service
+
+Empresa de instalação e manutenção em Franca/SP, Brasil.
+Atendimento em Franca/SP e região num raio de 100 km.
+
+## Serviços
+- Fechaduras digitais já instaladas (Intelbras e Papaiz), com instalação e configuração inclusas
+- Instalação de fechadura comprada pelo cliente, a partir de R$ 150,00
+- Manutenção de fechaduras digitais
+- Automação residencial
+- Manutenção elétrica
+
+## Contato
+- Telefone/WhatsApp: (16) 98183-4327 — https://wa.me/5516981834327
+- Site: {BASE_URL}/
+- Instagram: https://www.instagram.com/nowservicefranca/
+- Facebook: https://www.facebook.com/profile.php?id=61594279160366
+
+## Catálogo e avaliações
+- Catálogo de fechaduras digitais: {CATALOGO_URL}
+- Página de avaliações: {AVALIACOES_URL}
+- Avaliar a Now Service no Google: {GOOGLE_REVIEW_URL}
+
+## Avaliações
+- Nota média no {AVALIACOES_FONTE}: {nota_br} de 5 ({total_label}), segundo o perfil da Now Service no {AVALIACOES_FONTE}.
+{linhas_avaliacoes.rstrip()}
+- Última atualização desta página e deste arquivo: {AVALIACOES_ATUALIZADO}.
+"""
+
+
 def otimizar_foto(origem: Path, destino: Path) -> tuple[int, int]:
     with Image.open(origem) as original:
         im = ImageOps.exif_transpose(original)
@@ -811,8 +1001,14 @@ def main() -> None:
         pagina.write_text(produto_html(p, info, produtos, infos, relacionados), encoding="utf-8")
     print(f"Páginas de produto: {len(produtos)}")
 
+    avaliacoes_path = site / AVALIACOES_PATH.strip("/") / "index.html"
+    avaliacoes_path.parent.mkdir(parents=True, exist_ok=True)
+    avaliacoes_path.write_text(avaliacoes_html(), encoding="utf-8")
+    (site / "llms.txt").write_text(llms_txt(), encoding="utf-8")
+    print(f"Avaliações: {avaliacoes_path}; llms.txt escrito.")
+
     hoje = dt.date.today().isoformat()
-    urls = [(f"{BASE_URL}/", "1.0"), (CATALOGO_URL, "0.9")]
+    urls = [(f"{BASE_URL}/", "1.0"), (CATALOGO_URL, "0.9"), (AVALIACOES_URL, "0.7")]
     urls += [(f"{info['canonical']}", "0.8") for info in infos]
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for loc, prioridade in urls:

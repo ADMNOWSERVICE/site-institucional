@@ -67,7 +67,8 @@ item_list = next(s for s in schemas_catalogo if s.get("@type") == "ItemList")
 ok(len(item_list.get("itemListElement", [])) == len(produtos), "ItemList com contagem errada")
 
 sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
-ok(sitemap.count("<url>") == len(produtos) + 2, f"sitemap com {sitemap.count('<url>')} URLs")
+ok(sitemap.count("<url>") == len(produtos) + 3, f"sitemap com {sitemap.count('<url>')} URLs")
+ok(f"<loc>{BASE}/avaliacoes/</loc>" in sitemap, "sitemap: página de avaliações ausente")
 ok("Sitemap: https://nowservice.com.br/sitemap.xml" in (ROOT / "robots.txt").read_text(encoding="utf-8"), "robots sem sitemap")
 
 for p in produtos:

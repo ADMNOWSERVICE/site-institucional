@@ -28,15 +28,36 @@ Requer Python 3 e Pillow (`pip install pillow`). O gerador:
    modal com deep link e dados em JSON);
 3. gera as 37 páginas `<slug_sugerido>/index.html` com HTML completo, JSON-LD
    (`Product`, `LocalBusiness`, `FAQPage`, `BreadcrumbList`), Open Graph e FAQ;
-4. gera `sitemap.xml` (catálogo + 37 produtos) e `robots.txt`.
+4. gera `avaliacoes/index.html` (página de avaliações com JSON-LD `LocalBusiness`
+   + `aggregateRating`/`review`) e `llms.txt`, a partir de
+   `gerador/avaliacoes-google.json`;
+5. gera `sitemap.xml` (home, catálogo, avaliações + 37 produtos) e `robots.txt`.
+
+## Atualizar as avaliações do Google
+
+Edite **`gerador/avaliacoes-google.json`** e rode o gerador. Campos:
+
+- `nota` e `total`: os números reais do perfil do Google (nota em formato `5.0`);
+- `atualizado_em`: data em que os números foram conferidos (`AAAA-MM-DD`), que vira
+  "Última atualização" na página e no `llms.txt`;
+- `avaliacoes`: somente avaliações reais (autor, nota, texto). **Não invente**
+  avaliação, nome ou texto; se não houver texto real, deixe a lista vazia — o
+  schema mantém só o `aggregateRating` e a página não mostra cards;
+- `url_avaliar`: link do botão "Avaliar a Now Service no Google".
+
+O `reviewCount` do schema usa `total`; o bloco `review` só inclui as avaliações
+com texto real registradas no JSON. Se a data real da avaliação for conhecida,
+informe `"data": "AAAA-MM-DD"` no item da avaliação — `datePublished` só aparece
+quando esse campo existe (não invente a data).
 
 Marca nova entra sozinha no filtro de marcas; tipo novo precisa ser mapeado em
 `GRUPOS`/`grupo_tipo` no script.
 
 ## O que o gerador NÃO altera
 
-- `index.html` e `app.js` da home (link "Produtos" no menu/rodapé, banner de
-  fechaduras e link em "Fechaduras digitais" são editados à mão).
+- `index.html` e `app.js` da home (links "Produtos"/"Avaliações" no menu/rodapé,
+  banner de fechaduras, link em "Fechaduras digitais" e a seção de prova social
+  com a avaliação real são editados à mão).
 - `catalogo.css`, `catalogo.js`, favicon e `CNAME`.
 
 O banner da home usa `assets/catalogo/fechadura-digital-intelbras-mfr-1001-franca.jpg`,
