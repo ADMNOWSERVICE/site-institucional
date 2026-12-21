@@ -157,6 +157,26 @@ ok(">Avaliações<" in catalogo, "menu do catálogo sem item Avaliações")
 produto = (ROOT / "fechadura-digital-intelbras-fr-101-v-prata-franca" / "index.html").read_text(encoding="utf-8")
 ok('href="/avaliacoes/"' in produto, "página de produto sem link para avaliações")
 
+# Redes sociais, atendimento e avaliação no rodapé (e redes no topo) de TODAS as páginas.
+INSTAGRAM = "https://www.instagram.com/nowservicefranca/"
+FACEBOOK = "https://www.facebook.com/profile.php?id=61594279160366"
+TEXTO_AVALIACAO = "Já comprou com a gente? Avalie a Now Service no Google"
+for arquivo in sorted(ROOT.rglob("index.html")):
+    if ".git" in arquivo.parts:
+        continue
+    conteudo_pagina = html_mod.unescape(arquivo.read_text(encoding="utf-8"))
+    nome_pagina = arquivo.relative_to(ROOT).as_posix()
+    ok(f'href="{INSTAGRAM}"' in conteudo_pagina and 'target="_blank"' in conteudo_pagina, f"{nome_pagina}: sem link do Instagram")
+    ok(f'href="{FACEBOOK}"' in conteudo_pagina and 'target="_blank"' in conteudo_pagina, f"{nome_pagina}: sem link do Facebook")
+    ok('class="header-redes"' in conteudo_pagina, f"{nome_pagina}: sem redes no topo")
+    ok('class="footer-atendimento"' in conteudo_pagina, f"{nome_pagina}: sem bloco de atendimento no rodapé")
+    ok("Atendimento em Franca/SP e região" in conteudo_pagina, f"{nome_pagina}: sem cidade/região no atendimento")
+    ok("Raio de 100 km" in conteudo_pagina, f"{nome_pagina}: sem raio de 100 km")
+    ok("atendimento no local do cliente" in conteudo_pagina, f"{nome_pagina}: sem 'atendimento no local do cliente'")
+    ok(TEXTO_AVALIACAO in conteudo_pagina, f"{nome_pagina}: sem o botão de avaliação no Google")
+    ok(f'href="{GOOGLE_REVIEW_URL}" target="_blank" rel="noopener"' in conteudo_pagina, f"{nome_pagina}: link do botão de avaliação divergente")
+    ok('class="footer-avaliar"' in conteudo_pagina, f"{nome_pagina}: botão de avaliação fora do rodapé")
+
 for arquivo in list(ROOT.rglob("*.html")) + list(ROOT.rglob("*.js")) + list(ROOT.rglob("*.txt")):
     if ".git" in arquivo.parts:
         continue

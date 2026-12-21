@@ -59,6 +59,11 @@ AVALIACOES_DESCRICAO = (
     f"Nota {AVALIACOES_NOTA.replace('.', ',')} no Google."
 )
 
+INSTAGRAM_URL = "https://www.instagram.com/nowservicefranca/"
+FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61594279160366"
+AVALIACAO_GOOGLE_TEXTO = "Já comprou com a gente? Avalie a Now Service no Google"
+
+
 GRUPOS = [
     ("sobrepor", "Sobrepor"),
     ("embutir", "Embutir"),
@@ -139,8 +144,8 @@ def localbusiness() -> dict:
         "url": f"{BASE_URL}/",
         "telephone": "+5516981834327",
         "sameAs": [
-            "https://www.instagram.com/nowservicefranca/",
-            "https://www.facebook.com/profile.php?id=61594279160366",
+            INSTAGRAM_URL,
+            FACEBOOK_URL,
         ],
         "address": {
             "@type": "PostalAddress",
@@ -216,6 +221,36 @@ def nav_link(href, label, chave, ativo):
     return f'<a{classe} href="{href}"{aria}>{label}</a>'
 
 
+def redes_sociais_html() -> str:
+    """Os dois ícones das redes sociais (preto e amarelo), usados no topo e no rodapé."""
+    instagram = (
+        '<a class="social-link" href="' + INSTAGRAM_URL + '" target="_blank" rel="noopener" '
+        'aria-label="Instagram da Now Service (@nowservicefranca)">'
+        '<svg viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" '
+        'd="M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 '
+        '287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 '
+        '74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8-14.9 0-26.8-12-26.8-26.8s12-26.8 '
+        '26.8-26.8 26.8 12 26.8 26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2'
+        '-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 '
+        '184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 '
+        '93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388c-7.8 19.6-22.9 34.7-42.6 '
+        '42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9'
+        '-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9'
+        'c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z"/></svg></a>'
+    )
+    facebook = (
+        '<a class="social-link" href="' + FACEBOOK_URL + '" target="_blank" rel="noopener" '
+        'aria-label="Facebook da Now Service">'
+        '<svg viewBox="0 0 320 512" aria-hidden="true" focusable="false"><path fill="currentColor" '
+        'd="M279.14 288l14.22-92.66h-88.91v-60.13c0-25.35 12.42-50.06 52.24-50.06h40.42V6.26S260.43 0 '
+        '225.36 0c-73.22 0-121.08 44.38-121.08 124.72v70.62H22.89V288h81.39v224h100.17V288z"/></svg></a>'
+    )
+    return (
+        '<div class="social-links" role="group" aria-label="Redes sociais da Now Service">'
+        + instagram + facebook + '</div>'
+    )
+
+
 def header_html(ativo="produtos") -> str:
     return f'''<header class="site-header" id="inicio">
       <a class="brand" href="/" aria-label="Now Service - início"><img src="/assets/logo-now-service-oficial.png" alt="Now Service" width="178" height="60" /></a>
@@ -228,6 +263,7 @@ def header_html(ativo="produtos") -> str:
         {nav_link("/#como-funciona", "Como funciona", "como", ativo)}
         {nav_link("/#contato", "Contato", "contato", ativo)}
       </nav>
+      <div class="header-redes">{redes_sociais_html()}</div>
       <a class="button button-header" href="{zap(HEADER_MSG)}">Solicitar serviço <span>↗</span></a>
     </header>'''
 
@@ -236,7 +272,7 @@ def footer_html() -> str:
     return f'''<footer class="footer">
       <a class="brand" href="/" aria-label="Now Service - início"><img src="/assets/logo-now-service-oficial.png" alt="Now Service" width="178" height="60" /></a>
       <p>Tecnologia instalada na sua casa.</p>
-      <div>
+      <div class="footer-links">
         <a href="/#servicos">Soluções</a>
         <a href="{CATALOGO_PATH}">Produtos</a>
         <a href="{AVALIACOES_PATH}">Avaliações</a>
@@ -244,7 +280,15 @@ def footer_html() -> str:
         <a href="{zap(FLUTUANTE_MSG)}">WhatsApp</a>
         <a href="mailto:atendimento@nowservice.com.br">E-mail</a>
       </div>
-      <small>Contato: <a href="mailto:atendimento@nowservice.com.br">atendimento@nowservice.com.br</a> · Região de atendimento: <strong>Franca, São Paulo</strong> · © 2026 Now Service. Todos os direitos reservados.</small>
+      <div class="footer-atendimento">
+        <div class="footer-atendimento-texto">
+          <p class="footer-atendimento-titulo">Atendimento em Franca/SP e região</p>
+          <p>Raio de 100 km · atendimento no local do cliente.</p>
+        </div>
+        <a class="footer-avaliar" href="{GOOGLE_REVIEW_URL}" target="_blank" rel="noopener">{AVALIACAO_GOOGLE_TEXTO}</a>
+        {redes_sociais_html()}
+      </div>
+      <small>Contato: <a href="mailto:atendimento@nowservice.com.br">atendimento@nowservice.com.br</a> · Região de atendimento: <strong>Franca/SP e região (raio de 100 km)</strong> · © 2026 Now Service. Todos os direitos reservados.</small>
     </footer>'''
 
 
@@ -771,8 +815,8 @@ def schema_avaliacoes() -> dict:
         "url": f"{BASE_URL}/",
         "telephone": "+55-16-98183-4327",
         "sameAs": [
-            "https://www.instagram.com/nowservicefranca/",
-            "https://www.facebook.com/profile.php?id=61594279160366",
+            INSTAGRAM_URL,
+            FACEBOOK_URL,
         ],
         "aggregateRating": {
             "@type": "AggregateRating",
@@ -881,6 +925,15 @@ def avaliacoes_html() -> str:
         <p>A Now Service atende Franca/SP e região num raio de 100 km. Entre os serviços estão fechaduras digitais já instaladas (Intelbras e Papaiz), instalação da fechadura comprada pelo cliente a partir de R$ 150,00, manutenção, automação residencial e manutenção elétrica.</p>
         <p>Veja o catálogo completo em <a href="{CATALOGO_PATH}">Fechaduras Digitais Instaladas em Franca</a> ou fale com a equipe pelo WhatsApp (16) 98183-4327.</p>
       </section>
+
+      <section class="avaliacoes-atendimento" aria-labelledby="titulo-atendimento-avaliacoes">
+        <div>
+          <p class="eyebrow">Atendimento</p>
+          <h2 id="titulo-atendimento-avaliacoes">Franca/SP e região</h2>
+          <p>Raio de 100 km · atendimento no local do cliente.</p>
+        </div>
+        <a class="button" href="{GOOGLE_REVIEW_URL}" target="_blank" rel="noopener">{AVALIACAO_GOOGLE_TEXTO}</a>
+      </section>
     </main>
 
     {footer_html()}
@@ -914,8 +967,8 @@ Atendimento em Franca/SP e região num raio de 100 km.
 ## Contato
 - Telefone/WhatsApp: (16) 98183-4327 — https://wa.me/5516981834327
 - Site: {BASE_URL}/
-- Instagram: https://www.instagram.com/nowservicefranca/
-- Facebook: https://www.facebook.com/profile.php?id=61594279160366
+- Instagram: {INSTAGRAM_URL}
+- Facebook: {FACEBOOK_URL}
 
 ## Catálogo e avaliações
 - Catálogo de fechaduras digitais: {CATALOGO_URL}
