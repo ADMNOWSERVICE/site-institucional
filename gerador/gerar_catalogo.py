@@ -37,6 +37,8 @@ CATALOGO_PATH = "/fechaduras-digitais-franca/"
 CATALOGO_URL = f"{BASE_URL}{CATALOGO_PATH}"
 AVALIACOES_PATH = "/avaliacoes/"
 AVALIACOES_URL = f"{BASE_URL}{AVALIACOES_PATH}"
+INSTALACAO_PATH = "/instalacao-fechadura-digital-franca/"
+INSTALACAO_URL = f"{BASE_URL}{INSTALACAO_PATH}"
 CSV_PADRAO = Path(__file__).resolve().parent / "catalogo-completo-site.csv"
 FOTOS_PADRAO = ROOT.parent / "now-service-catalogo-fonte"
 
@@ -62,6 +64,13 @@ AVALIACOES_DESCRICAO = (
 INSTAGRAM_URL = "https://www.instagram.com/nowservicefranca/"
 FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61594279160366"
 AVALIACAO_GOOGLE_TEXTO = "Já comprou com a gente? Avalie a Now Service no Google"
+
+INSTALACAO_TITULO = "Instalação de Fechadura Digital em Franca | Now Service"
+INSTALACAO_DESCRICAO = (
+    "Instalação de fechadura digital em Franca/SP e região (raio de 100 km): instalamos a "
+    "fechadura que você comprou a partir de R$ 150,00, com garantia de 90 dias. "
+    "Fale no WhatsApp (16) 98183-4327."
+)
 
 
 GRUPOS = [
@@ -278,6 +287,7 @@ def footer_html() -> str:
       <div class="footer-links">
         <a href="/#servicos">Soluções</a>
         <a href="{CATALOGO_PATH}">Produtos</a>
+        <a href="{INSTALACAO_PATH}">Instalação</a>
         <a href="{AVALIACOES_PATH}">Avaliações</a>
         <a href="/#como-funciona">Como funciona</a>
         <a href="{zap(FLUTUANTE_MSG)}">WhatsApp</a>
@@ -596,6 +606,7 @@ def catalogo_html(produtos: list[dict], infos: list[dict]) -> str:
           {"".join(f'<li>{esc(r)}</li>' for r in REGRAS)}
         </ul>
         <p class="catalogo-extra">{esc(EXTRA)}</p>
+        <p class="catalogo-extra">Instalação de fechadura digital comprada pelo cliente: <a href="{INSTALACAO_PATH}">veja como funciona a instalação de fechadura digital em Franca</a> — a partir de R$ 150,00, com garantia de instalação de 90 dias.</p>
       </section>
     </main>
 
@@ -975,6 +986,7 @@ Atendimento em Franca/SP e região num raio de 100 km.
 
 ## Catálogo e avaliações
 - Catálogo de fechaduras digitais: {CATALOGO_URL}
+- Instalação de fechadura digital em Franca: {INSTALACAO_URL}
 - Página de avaliações: {AVALIACOES_URL}
 - Avaliar a Now Service no Google: {GOOGLE_REVIEW_URL}
 
@@ -983,6 +995,194 @@ Atendimento em Franca/SP e região num raio de 100 km.
 {linhas_avaliacoes.rstrip()}
 - Última atualização desta página e deste arquivo: {AVALIACOES_ATUALIZADO}.
 """
+
+
+def faqs_instalacao() -> list[tuple[str, str]]:
+    return [
+        (
+            "Quanto custa a instalação de fechadura digital em Franca?",
+            "A instalação da fechadura digital que você já comprou começa em R$ 150,00. "
+            "O valor final depende do modelo da fechadura e das condições da porta e é "
+            "informado pelo WhatsApp depois da avaliação das fotos.",
+        ),
+        (
+            "Comprei a fechadura pela internet. A Now Service instala?",
+            "Sim. Se você comprou a fechadura digital em uma loja online, envie fotos da "
+            "fechadura e da porta pelo WhatsApp (16) 98183-4327. Conferimos a possibilidade "
+            "de instalação e combinamos o orçamento e o agendamento.",
+        ),
+        (
+            "Se eu comprar a fechadura com a Now Service, pago a instalação à parte?",
+            "Não. No catálogo da Now Service, o preço de cada fechadura digital já inclui o "
+            "produto, a instalação e a configuração.",
+        ),
+        (
+            "Qual é a garantia da instalação?",
+            "A Now Service dá 90 dias de garantia de instalação. Depois desse prazo, vale a "
+            "garantia de fabricação do fabricante, acionada pelo cliente.",
+        ),
+        (
+            "A Now Service atende fora de Franca?",
+            "Atendemos em Franca/SP e região, num raio de 100 km, no local do cliente.",
+        ),
+        (
+            "Vocês instalam no mesmo dia? Atendem porta de vidro e chaveiro geral?",
+            "Não há instalação no mesmo dia: o agendamento é combinado pelo WhatsApp conforme "
+            "a disponibilidade. A instalação em porta de vidro é orçada à parte, sem preço "
+            "fixo publicado. Não atendemos serviços de chaveiro geral.",
+        ),
+    ]
+
+
+def instalacao_html() -> str:
+    faqs = faqs_instalacao()
+    faq_html = "".join(
+        f'<details><summary>{esc(q)}</summary><p>{esc(a)}</p></details>' for q, a in faqs
+    )
+    service_schema = {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        "name": "Instalação de fechadura digital em Franca e região",
+        "serviceType": "Instalação de fechadura digital",
+        "description": (
+            "Instalação de fechadura digital em Franca/SP e região, num raio de 100 km, "
+            "incluindo fechadura comprada pelo cliente a partir de R$ 150,00, com garantia "
+            "de instalação de 90 dias."
+        ),
+        "provider": {
+            "@type": "LocalBusiness",
+            "@id": f"{BASE_URL}/#localbusiness",
+            "name": "Now Service",
+            "url": f"{BASE_URL}/",
+            "telephone": "+5516981834327",
+        },
+        "areaServed": {
+            "@type": "GeoCircle",
+            "geoMidpoint": {
+                "@type": "GeoCoordinates",
+                "latitude": -20.5386,
+                "longitude": -47.4008,
+            },
+            "geoRadius": 100000,
+        },
+        "offers": {
+            "@type": "Offer",
+            "url": INSTALACAO_URL,
+            "priceCurrency": "BRL",
+            "price": "150.00",
+            "priceSpecification": {
+                "@type": "PriceSpecification",
+                "priceCurrency": "BRL",
+                "minPrice": "150.00",
+                "description": "A partir de R$ 150,00 para instalação de fechadura digital comprada pelo cliente",
+            },
+        },
+    }
+    faq_schema = {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": q,
+                "acceptedAnswer": {"@type": "Answer", "text": a},
+            }
+            for q, a in faqs
+        ],
+    }
+    breadcrumb_schema = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Início", "item": f"{BASE_URL}/"},
+            {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Instalação de fechadura digital",
+                "item": INSTALACAO_URL,
+            },
+        ],
+    }
+    msg_orcamento = zap("Olá! Gostaria de um orçamento para instalação de fechadura digital.")
+    msg_fotos = zap(
+        "Olá! Comprei uma fechadura digital e gostaria de enviar fotos para avaliar a instalação."
+    )
+    og_img = f"{BASE_URL}/assets/hero-now-service-casa-alto-padrao.jpg"
+    og_alt = "Veículo da Now Service em frente a uma residência de alto padrão"
+
+    return f'''{head_html(INSTALACAO_TITULO, INSTALACAO_DESCRICAO, INSTALACAO_URL, "website", og_img, og_alt, [localbusiness(), service_schema, faq_schema, breadcrumb_schema])}
+  <body>
+    {header_html("produtos")}
+
+    <main class="catalogo-pagina">
+      <nav class="breadcrumb-wrap" aria-label="Trilha de navegação">
+        <ol class="breadcrumb">
+          <li><a href="/">Início</a></li>
+          <li aria-current="page">Instalação de fechadura digital</li>
+        </ol>
+      </nav>
+
+      <section class="catalogo-hero" aria-labelledby="instalacao-titulo">
+        <p class="eyebrow">Serviço de instalação</p>
+        <h1 id="instalacao-titulo">Instalação de <em>fechadura digital</em> em Franca</h1>
+        <p class="catalogo-intro">Instalamos a fechadura digital que você já comprou, em Franca/SP e região num raio de 100 km, com atendimento no local do cliente e garantia de instalação de 90 dias. Envie fotos pelo WhatsApp (16) 98183-4327 e receba o orçamento.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-preco">
+        <h2 id="titulo-preco">Quanto custa instalar a fechadura</h2>
+        <p>A instalação da fechadura digital que você já tem ou comprou em outra loja começa em R$ 150,00. O valor final depende do modelo da fechadura e das condições da porta, por isso envie fotos pelo WhatsApp para avaliarmos e passar o orçamento.</p>
+        <p>Se você compra a fechadura com a Now Service, a instalação já está inclusa no preço: no <a href="{CATALOGO_PATH}">catálogo de fechaduras digitais</a>, cada modelo sai com produto, instalação e configuração inclusos.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-internet">
+        <h2 id="titulo-internet">Comprou na internet? A Now Service instala</h2>
+        <p>Comprou a fechadura digital em loja online e não sabe instalar? A Now Service instala e configura a fechadura no local, testa o funcionamento e orienta o uso. Envie fotos da fechadura e da porta pelo WhatsApp para conferirmos a possibilidade de instalação antes de agendar.</p>
+        <p><a class="button" href="{esc(msg_fotos)}" target="_blank" rel="noopener">Enviar fotos pelo WhatsApp <span>→</span></a></p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-incluso">
+        <h2 id="titulo-incluso">O que está incluso</h2>
+        <ul class="lista-regras">
+          <li>Instalação da fechadura digital comprada pelo cliente a partir de R$ 150,00.</li>
+          <li>Fechadura comprada com a Now Service: instalação já inclusa no preço do produto.</li>
+          <li>Configuração, testes de funcionamento e orientação de uso.</li>
+          <li>Atendimento no local do cliente em Franca/SP e região, num raio de 100 km.</li>
+          <li>Garantia de instalação de 90 dias da Now Service.</li>
+        </ul>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-regras">
+        <h2 id="titulo-regras">Regras e condições</h2>
+        <ul class="lista-regras">
+          <li>Instalação de fechadura digital comprada pelo cliente: a partir de R$ 150,00.</li>
+          <li>Fechadura comprada com a Now Service já inclui a instalação no preço do catálogo.</li>
+          <li>Área de atendimento: Franca/SP e região, num raio de 100 km, no local do cliente.</li>
+          <li>Garantia de instalação de 90 dias da Now Service; depois do prazo vale a garantia de fabricação do fabricante, acionada pelo cliente.</li>
+          <li>Horários: segunda a sexta, das 7h às 20h; sábado, das 7h às 13h; domingo e feriados não atende.</li>
+          <li>Não há instalação no mesmo dia: o agendamento é combinado pelo WhatsApp conforme a disponibilidade.</li>
+          <li>Porta de vidro: instalação orçada à parte, sem preço fixo publicado.</li>
+          <li>Não atendemos serviços de chaveiro geral.</li>
+        </ul>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-faq">
+        <h2 id="titulo-faq">Perguntas frequentes</h2>
+        <div class="faq-lista">{faq_html}</div>
+      </section>
+
+      <section class="produto-cta-final" aria-labelledby="titulo-cta-final">
+        <h2 id="titulo-cta-final">Precisa instalar sua fechadura digital?</h2>
+        <p>Envie fotos da fechadura e da porta pelo WhatsApp e receba o orçamento para Franca/SP e região.</p>
+        <a class="button" href="{esc(msg_orcamento)}" target="_blank" rel="noopener">Falar no WhatsApp (16) 98183-4327 <span>→</span></a>
+      </section>
+    </main>
+
+    {footer_html()}
+    {whatsapp_flutuante_html()}
+    <script src="/catalogo.js" defer></script>
+  </body>
+</html>
+'''
 
 
 def otimizar_foto(origem: Path, destino: Path) -> tuple[int, int]:
@@ -1060,11 +1260,19 @@ def main() -> None:
     avaliacoes_path = site / AVALIACOES_PATH.strip("/") / "index.html"
     avaliacoes_path.parent.mkdir(parents=True, exist_ok=True)
     avaliacoes_path.write_text(avaliacoes_html(), encoding="utf-8")
+    instalacao_path = site / INSTALACAO_PATH.strip("/") / "index.html"
+    instalacao_path.parent.mkdir(parents=True, exist_ok=True)
+    instalacao_path.write_text(instalacao_html(), encoding="utf-8")
     (site / "llms.txt").write_text(llms_txt(), encoding="utf-8")
-    print(f"Avaliações: {avaliacoes_path}; llms.txt escrito.")
+    print(f"Avaliações: {avaliacoes_path}; instalação: {instalacao_path}; llms.txt escrito.")
 
     hoje = dt.date.today().isoformat()
-    urls = [(f"{BASE_URL}/", "1.0"), (CATALOGO_URL, "0.9"), (AVALIACOES_URL, "0.7")]
+    urls = [
+        (f"{BASE_URL}/", "1.0"),
+        (CATALOGO_URL, "0.9"),
+        (INSTALACAO_URL, "0.8"),
+        (AVALIACOES_URL, "0.7"),
+    ]
     urls += [(f"{info['canonical']}", "0.8") for info in infos]
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for loc, prioridade in urls:

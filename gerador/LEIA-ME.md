@@ -31,7 +31,11 @@ Requer Python 3 e Pillow (`pip install pillow`). O gerador:
 4. gera `avaliacoes/index.html` (página de avaliações com JSON-LD `LocalBusiness`
    + `aggregateRating`/`review`) e `llms.txt`, a partir de
    `gerador/avaliacoes-google.json`;
-5. gera `sitemap.xml` (home, catálogo, avaliações + 37 produtos) e `robots.txt`.
+5. gera `instalacao-fechadura-digital-franca/index.html` (página de serviço com
+   JSON-LD `Service`, `LocalBusiness`, `FAQPage` e `BreadcrumbList`) e o link
+   para ela no rodapé de todas as páginas e no catálogo;
+6. gera `sitemap.xml` (home, catálogo, instalação, avaliações + 37 produtos) e
+   `robots.txt`.
 
 ## Atualizar as avaliações do Google
 

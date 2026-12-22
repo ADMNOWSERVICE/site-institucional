@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CSV = Path(__file__).resolve().parent / "catalogo-completo-site.csv"
 BASE = "https://nowservice.com.br"
 CATALOGO = ROOT / "fechaduras-digitais-franca" / "index.html"
+INSTALACAO = ROOT / "instalacao-fechadura-digital-franca" / "index.html"
 
 falhas: list[str] = []
 conferidos = 0
@@ -67,8 +68,12 @@ item_list = next(s for s in schemas_catalogo if s.get("@type") == "ItemList")
 ok(len(item_list.get("itemListElement", [])) == len(produtos), "ItemList com contagem errada")
 
 sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
-ok(sitemap.count("<url>") == len(produtos) + 3, f"sitemap com {sitemap.count('<url>')} URLs")
+ok(sitemap.count("<url>") == len(produtos) + 4, f"sitemap com {sitemap.count('<url>')} URLs")
 ok(f"<loc>{BASE}/avaliacoes/</loc>" in sitemap, "sitemap: página de avaliações ausente")
+ok(
+    f"<loc>{BASE}/instalacao-fechadura-digital-franca/</loc>" in sitemap,
+    "sitemap: página de instalação ausente",
+)
 ok("Sitemap: https://nowservice.com.br/sitemap.xml" in (ROOT / "robots.txt").read_text(encoding="utf-8"), "robots sem sitemap")
 
 for p in produtos:
@@ -195,6 +200,7 @@ ok("Fechaduras Digitais Instaladas em Franca | Now Service" in catalogo, "catál
 ok("Intelbras" in catalogo and "Papaiz" in catalogo, "catálogo: filtros de marca ausentes")
 ok('id="filtro-tipo"' in catalogo and 'id="filtro-busca"' in catalogo and 'id="filtro-ordenar"' in catalogo, "catálogo: filtros ausentes")
 ok('id="produto-modal"' in catalogo and 'role="dialog"' in catalogo and 'aria-modal="true"' in catalogo, "catálogo: modal ausente")
+ok('href="/instalacao-fechadura-digital-franca/"' in catalogo, "catálogo: link para a instalação ausente")
 
 # Home
 home = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -205,8 +211,65 @@ home_schemas = [
 home_lb = next((s for s in home_schemas if s.get("@type") == "LocalBusiness"), {})
 ok(home_lb.get("sameAs") == SAME_AS, "home: LocalBusiness sem sameAs correto")
 ok('href="/fechaduras-digitais-franca/"' in home, "home: link Produtos/banner ausente")
+ok('href="/instalacao-fechadura-digital-franca/"' in home, "home: link para a instalação ausente")
 ok((ROOT / "assets" / "catalogo" / "fechadura-digital-intelbras-mfr-1001-franca.jpg").exists(), "home: imagem do banner ausente")
 ok("5516982142629" not in home, "home: telefone antigo presente")
+
+# Página de instalação de fechadura digital em Franca
+ok(INSTALACAO.exists(), "falta página de instalação de fechadura digital")
+if INSTALACAO.exists():
+    inst = INSTALACAO.read_text(encoding="utf-8")
+    inst_texto = html_mod.unescape(inst)
+    inst_canonical = f"{BASE}/instalacao-fechadura-digital-franca/"
+    ok(
+        "<title>Instalação de Fechadura Digital em Franca | Now Service</title>" in inst,
+        "instalação: title divergente",
+    )
+    ok(f'<link rel="canonical" href="{inst_canonical}" />' in inst, "instalação: canonical divergente")
+    ok(f'<meta property="og:url" content="{inst_canonical}" />' in inst, "instalação: og:url divergente")
+    ok('name="description"' in inst and "R$ 150,00" in inst_texto, "instalação: description incompleta")
+    ok("Instalação de <em>fechadura digital</em> em Franca" in inst, "instalação: H1 divergente")
+    ok(inst.count("<h1") == 1, "instalação: mais de um H1")
+    ok("R$ 150,00" in inst_texto, "instalação: preço inicial ausente")
+    ok("90 dias" in inst_texto, "instalação: garantia de 90 dias ausente")
+    ok("raio de 100 km" in inst_texto, "instalação: área de 100 km ausente")
+    ok("chaveiro geral" in inst_texto, "instalação: regra de chaveiro ausente")
+    ok("mesmo dia" in inst_texto, "instalação: regra de mesmo dia ausente")
+    ok("porta de vidro" in inst_texto, "instalação: regra de porta de vidro ausente")
+    ok(inst.count("https://wa.me/5516981834327?text=") >= 2, "instalação: botões de WhatsApp insuficientes")
+    ok("Perguntas frequentes" in inst_texto and inst.count("<details>") == 6, "instalação: FAQ ausente")
+    ok("Fechaduras Digitais" in inst_texto or 'href="/fechaduras-digitais-franca/"' in inst, "instalação: link para o catálogo ausente")
+    try:
+        inst_schemas = [
+            json.loads(s)
+            for s in re.findall(r'<script type="application/ld\+json">(.*?)</script>', inst, re.S)
+        ]
+    except Exception as exc:  # noqa: BLE001
+        falhas.append(f"instalação: JSON-LD inválido: {exc}")
+        inst_schemas = []
+    inst_tipos = {s.get("@type") for s in inst_schemas}
+    ok(
+        {"Service", "LocalBusiness", "FAQPage", "BreadcrumbList"} <= inst_tipos,
+        f"instalação: schemas ausentes: {inst_tipos}",
+    )
+    service = next((s for s in inst_schemas if s.get("@type") == "Service"), {})
+    ok(service.get("offers", {}).get("price") == "150.00", "instalação: preço do Service divergente")
+    ok(service.get("offers", {}).get("priceCurrency") == "BRL", "instalação: moeda do Service divergente")
+    ok(service.get("areaServed", {}).get("geoRadius") == 100000, "instalação: raio do Service divergente")
+    inst_faq = next((s for s in inst_schemas if s.get("@type") == "FAQPage"), {})
+    ok(len(inst_faq.get("mainEntity", [])) == 6, "instalação: FAQ schema com contagem errada")
+    inst_lb = next((s for s in inst_schemas if s.get("@type") == "LocalBusiness"), {})
+    ok(inst_lb.get("sameAs") == SAME_AS, "instalação: LocalBusiness sem sameAs correto")
+    for href in set(re.findall(r'href="(/[^"#?]*)"', inst)):
+        if href == "/":
+            alvo = ROOT / "index.html"
+        elif href.endswith("/"):
+            alvo = ROOT / href.strip("/") / "index.html"
+        else:
+            alvo = ROOT / href.lstrip("/")
+        ok(alvo.exists(), f"instalação: link interno quebrado {href}")
+    for src in set(re.findall(r'src="(/[^"#?]*)"', inst)):
+        ok((ROOT / src.lstrip("/")).exists(), f"instalação: arquivo referenciado ausente {src}")
 
 for arquivo in list(ROOT.rglob("*.html")) + list(ROOT.rglob("*.js")):
     if ".git" in arquivo.parts:
