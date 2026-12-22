@@ -191,7 +191,10 @@ def head_html(titulo, descricao, canonical, og_tipo, og_imagem, og_imagem_alt, j
     <meta name="robots" content="index,follow" />
     <meta name="theme-color" content="#050505" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon-16x16.png" sizes="16x16" type="image/png" />
+    <link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="canonical" href="{esc(canonical)}" />
     <meta property="og:type" content="{esc(og_tipo)}" />
     <meta property="og:locale" content="pt_BR" />
