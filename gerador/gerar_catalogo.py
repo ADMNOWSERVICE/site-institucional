@@ -39,6 +39,8 @@ AVALIACOES_PATH = "/avaliacoes/"
 AVALIACOES_URL = f"{BASE_URL}{AVALIACOES_PATH}"
 INSTALACAO_PATH = "/instalacao-fechadura-digital-franca/"
 INSTALACAO_URL = f"{BASE_URL}{INSTALACAO_PATH}"
+CHECKOUT_PATH = "/checkout/"
+CHECKOUT_URL = f"{BASE_URL}{CHECKOUT_PATH}"
 CSV_PADRAO = Path(__file__).resolve().parent / "catalogo-completo-site.csv"
 FOTOS_PADRAO = ROOT.parent / "now-service-catalogo-fonte"
 
@@ -1185,6 +1187,131 @@ def instalacao_html() -> str:
 '''
 
 
+def checkout_dados(produtos: list[dict]) -> dict:
+    """Dados embutidos no checkout para o JS resolver o carrinho da Meta pelo ID do catálogo."""
+    itens = []
+    for ordem, p in enumerate(produtos, start=1):
+        slug = p["slug_sugerido"].strip()
+        itens.append(
+            {
+                "slug": slug,
+                "marca": p["marca"].strip(),
+                "modelo": p["modelo"].strip(),
+                "codigo": p["codigo"].strip(),
+                "tipo": p["tipo"].strip(),
+                "titulo": p["titulo"].strip(),
+                "preco_total": p["preco_total"].strip(),
+                "preco_avista": p["preco_avista"].strip(),
+                "parcela_12x": p["parcela_12x"].strip(),
+                "imagem": f"/assets/catalogo/{slug}.jpg",
+                "url": f"/{slug}/",
+                "ordem": ordem,
+            }
+        )
+    return {"produtos": itens}
+
+
+def checkout_html(produtos: list[dict]) -> str:
+    """Página de checkout para a loja da Meta (produtos, quantidades e cupom) com fechamento no WhatsApp."""
+    dados_json = json.dumps(checkout_dados(produtos), ensure_ascii=False, separators=(",", ":")).replace(
+        "</", "<\\/"
+    )
+    og_img = f"{BASE_URL}/assets/hero-now-service-casa-alto-padrao.jpg"
+    og_alt = "Now Service - fechaduras digitais instaladas em Franca"
+    head = head_html(
+        "Checkout — Now Service",
+        "Confira os itens do carrinho da loja e feche o pedido da Now Service pelo WhatsApp (16) 98183-4327. "
+        "O preço já inclui instalação e configuração.",
+        CHECKOUT_URL,
+        "website",
+        og_img,
+        og_alt,
+        [localbusiness()],
+    )
+    head = head.replace('content="index,follow"', 'content="noindex,follow"', 1)
+    head = head.replace(
+        "</head>",
+        '    <link rel="stylesheet" href="/checkout.css" />\n  </head>',
+        1,
+    )
+    return f'''{head}
+  <body>
+    {header_html("")}
+
+    <main class="checkout-pagina">
+      <nav class="breadcrumb-wrap" aria-label="Trilha de navegação">
+        <ol class="breadcrumb">
+          <li><a href="/">Início</a></li>
+          <li aria-current="page">Checkout</li>
+        </ol>
+      </nav>
+
+      <section class="checkout-hero" aria-labelledby="checkout-titulo">
+        <p class="eyebrow">Checkout Now Service</p>
+        <h1 id="checkout-titulo">Confira seu <em>pedido</em></h1>
+        <p class="checkout-intro">Os itens e as quantidades vieram da sua sacola. Confira abaixo e feche o pedido pelo WhatsApp (16) 98183-4327. O site não cobra pagamento online: o pagamento e o agendamento são combinados no atendimento.</p>
+      </section>
+
+      <div id="checkout-avisos" class="checkout-avisos" role="status" aria-live="polite"></div>
+
+      <div class="checkout-grade">
+        <section class="checkout-itens-area" aria-labelledby="titulo-itens">
+          <h2 id="titulo-itens">Itens do pedido</h2>
+          <div id="checkout-itens" class="checkout-itens"></div>
+          <div id="checkout-vazio" class="checkout-vazio" hidden>
+            <p>Seu carrinho está vazio ou o link veio sem os produtos.</p>
+            <p>Escolha um modelo no <a href="{CATALOGO_PATH}">catálogo de fechaduras digitais</a> ou fale com a Now Service no <a href="{zap(FLUTUANTE_MSG)}" target="_blank" rel="noopener">WhatsApp (16) 98183-4327</a>.</p>
+          </div>
+        </section>
+
+        <aside class="checkout-resumo" aria-labelledby="titulo-resumo">
+          <h2 id="titulo-resumo">Resumo do pedido</h2>
+          <div id="checkout-resumo-conteudo" class="checkout-resumo-conteudo"></div>
+
+          <form id="checkout-dados-cliente" class="checkout-dados" autocomplete="on" novalidate>
+            <h3>Seus dados (opcional)</h3>
+            <label for="checkout-nome">Nome
+              <input id="checkout-nome" name="nome" type="text" maxlength="80" placeholder="Seu nome" autocomplete="name" />
+            </label>
+            <label for="checkout-telefone">Telefone
+              <input id="checkout-telefone" name="telefone" type="tel" maxlength="30" placeholder="(16) 9..." autocomplete="tel" inputmode="tel" />
+            </label>
+            <label for="checkout-cidade">Cidade / bairro
+              <input id="checkout-cidade" name="cidade" type="text" maxlength="100" placeholder="Franca/SP" autocomplete="address-level2" />
+            </label>
+            <label for="checkout-observacao">Observação
+              <textarea id="checkout-observacao" name="observacao" maxlength="300" placeholder="Ex.: tipo de porta, horário que prefere"></textarea>
+            </label>
+          </form>
+
+          <a id="checkout-whatsapp" class="button checkout-botao" href="{zap("Olá! Quero fechar um pedido pelo checkout da Now Service.")}" target="_blank" rel="noopener" aria-disabled="true">Fechar pedido pelo WhatsApp <span>→</span></a>
+          <p class="checkout-aviso-pagamento">O site não cobra pagamento online. Ao tocar no botão, o WhatsApp abre com o resumo do pedido e os itens preenchidos para você enviar à Now Service.</p>
+
+          <div class="checkout-regras">
+            <h3>Regras e condições</h3>
+            <ul>
+              <li>O preço já inclui o produto, a instalação e a configuração.</li>
+              <li>Sob encomenda: após a confirmação no WhatsApp, a instalação é agendada em até uma semana. Não há instalação no mesmo dia nem no dia seguinte.</li>
+              <li>Atendimento em Franca/SP e região, num raio de 100 km, no local do cliente.</li>
+              <li>Não enviamos produtos pelos Correios.</li>
+              <li>Devolução em 7 dias, com retirada pela empresa.</li>
+              <li>Garantia de instalação de 90 dias da Now Service; depois do prazo vale a garantia de fabricação do fabricante, acionada pelo cliente.</li>
+              <li>Pagamento e agendamento são combinados pelo WhatsApp (16) 98183-4327.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    {footer_html()}
+    {whatsapp_flutuante_html()}
+    <script id="checkout-dados" type="application/json">{dados_json}</script>
+    <script src="/checkout.js" defer></script>
+  </body>
+</html>
+'''
+
+
 def otimizar_foto(origem: Path, destino: Path) -> tuple[int, int]:
     with Image.open(origem) as original:
         im = ImageOps.exif_transpose(original)
@@ -1263,8 +1390,11 @@ def main() -> None:
     instalacao_path = site / INSTALACAO_PATH.strip("/") / "index.html"
     instalacao_path.parent.mkdir(parents=True, exist_ok=True)
     instalacao_path.write_text(instalacao_html(), encoding="utf-8")
+    checkout_path = site / CHECKOUT_PATH.strip("/") / "index.html"
+    checkout_path.parent.mkdir(parents=True, exist_ok=True)
+    checkout_path.write_text(checkout_html(produtos), encoding="utf-8")
     (site / "llms.txt").write_text(llms_txt(), encoding="utf-8")
-    print(f"Avaliações: {avaliacoes_path}; instalação: {instalacao_path}; llms.txt escrito.")
+    print(f"Avaliações: {avaliacoes_path}; instalação: {instalacao_path}; checkout: {checkout_path}; llms.txt escrito.")
 
     hoje = dt.date.today().isoformat()
     urls = [

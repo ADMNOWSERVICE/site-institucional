@@ -34,7 +34,11 @@ Requer Python 3 e Pillow (`pip install pillow`). O gerador:
 5. gera `instalacao-fechadura-digital-franca/index.html` (página de serviço com
    JSON-LD `Service`, `LocalBusiness`, `FAQPage` e `BreadcrumbList`) e o link
    para ela no rodapé de todas as páginas e no catálogo;
-6. gera `sitemap.xml` (home, catálogo, instalação, avaliações + 37 produtos) e
+6. gera `checkout/index.html` (checkout da loja Meta: lê `products=ID:quantidade` e
+   `coupon` da URL, resolve os IDs do catálogo e encaminha o pedido ao WhatsApp
+   (16) 98183-4327; usa o JSON de produtos embutido e os arquivos estáticos
+   `checkout.js` e `checkout.css` da raiz, sem pagamento online);
+7. gera `sitemap.xml` (home, catálogo, instalação, avaliações + 37 produtos) e
    `robots.txt`.
 
 ## Atualizar as avaliações do Google
@@ -63,6 +67,7 @@ Marca nova entra sozinha no filtro de marcas; tipo novo precisa ser mapeado em
   banner de fechaduras, link em "Fechaduras digitais" e a seção de prova social
   com a avaliação real são editados à mão).
 - `catalogo.css`, `catalogo.js`, favicon e `CNAME`.
+- `checkout.js`, `checkout.css` e os ícones/fontes já existentes.
 
 O banner da home usa `assets/catalogo/fechadura-digital-intelbras-mfr-1001-franca.jpg`,
 gerado a partir do CSV.

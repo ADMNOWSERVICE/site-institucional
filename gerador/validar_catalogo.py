@@ -15,6 +15,7 @@ CSV = Path(__file__).resolve().parent / "catalogo-completo-site.csv"
 BASE = "https://nowservice.com.br"
 CATALOGO = ROOT / "fechaduras-digitais-franca" / "index.html"
 INSTALACAO = ROOT / "instalacao-fechadura-digital-franca" / "index.html"
+CHECKOUT = ROOT / "checkout" / "index.html"
 
 falhas: list[str] = []
 conferidos = 0
@@ -270,6 +271,57 @@ if INSTALACAO.exists():
         ok(alvo.exists(), f"instalação: link interno quebrado {href}")
     for src in set(re.findall(r'src="(/[^"#?]*)"', inst)):
         ok((ROOT / src.lstrip("/")).exists(), f"instalação: arquivo referenciado ausente {src}")
+
+# Checkout da loja Meta (products=ID:quantidade,coupon=..., fechamento pelo WhatsApp)
+ok(CHECKOUT.exists(), "falta página de checkout")
+if CHECKOUT.exists():
+    checkout = CHECKOUT.read_text(encoding="utf-8")
+    checkout_texto = html_mod.unescape(checkout)
+    checkout_url = f"{BASE}/checkout/"
+    ok("<title>Checkout — Now Service</title>" in checkout, "checkout: title divergente")
+    ok(f'<link rel="canonical" href="{checkout_url}" />' in checkout, "checkout: canonical divergente")
+    ok('content="noindex,follow"' in checkout, "checkout: robots deveria ser noindex,follow")
+    ok(checkout.count("<h1") == 1 and "Confira seu" in checkout, "checkout: H1 ausente/divergente")
+    ok('id="checkout-dados"' in checkout, "checkout: dados dos produtos ausentes")
+    mc = re.search(r'<script id="checkout-dados" type="application/json">(.*?)</script>', checkout, re.S)
+    ok(bool(mc), "checkout: bloco JSON inválido")
+    if mc:
+        try:
+            cdados = json.loads(mc.group(1))
+            cprodutos = cdados.get("produtos", [])
+            ok(len(cprodutos) == len(produtos), f"checkout: esperava {len(produtos)} produtos, achou {len(cprodutos)}")
+            codigos = [str(x.get("codigo", "")).strip() for x in cprodutos]
+            ok(len(codigos) == len(set(codigos)), "checkout: códigos repetidos")
+            slugs_csv = {p["slug_sugerido"].strip() for p in produtos}
+            ok({x.get("slug") for x in cprodutos} == slugs_csv, "checkout: slugs divergentes do CSV")
+            for x in cprodutos:
+                arquivo_foto = ROOT / str(x.get("imagem", "")).lstrip("/")
+                ok(arquivo_foto.exists(), f"checkout: imagem ausente {x.get('imagem')}")
+        except Exception as exc:  # noqa: BLE001
+            falhas.append(f"checkout: JSON inválido: {exc}")
+    for regra in [
+        "O preço já inclui o produto, a instalação e a configuração.",
+        "Sob encomenda: após a confirmação no WhatsApp, a instalação é agendada em até uma semana. Não há instalação no mesmo dia nem no dia seguinte.",
+        "Atendimento em Franca/SP e região, num raio de 100 km, no local do cliente.",
+        "Não enviamos produtos pelos Correios.",
+        "Devolução em 7 dias, com retirada pela empresa.",
+        "Garantia de instalação de 90 dias da Now Service",
+        "(16) 98183-4327",
+    ]:
+        ok(regra in checkout_texto, f"checkout: regra/contato ausente ({regra[:50]})")
+    ok("não cobra pagamento online" in checkout_texto.lower() or "não há pagamento online" in checkout_texto.lower() or "não cobra pagamento online" in checkout_texto, "checkout: aviso de sem pagamento online ausente")
+    ok("products" in (ROOT / "checkout.js").read_text(encoding="utf-8"), "checkout: leitor do parâmetro products ausente no checkout.js")
+    ok((ROOT / "checkout.css").exists(), "checkout: checkout.css ausente")
+    for href in set(re.findall(r'href="(/[^"#?]*)"', checkout)):
+        if href == "/":
+            alvo = ROOT / "index.html"
+        elif href.endswith("/"):
+            alvo = ROOT / href.strip("/") / "index.html"
+        else:
+            alvo = ROOT / href.lstrip("/")
+        ok(alvo.exists(), f"checkout: link interno quebrado {href}")
+    for src in set(re.findall(r'src="(/[^"#?]*)"', checkout)):
+        ok((ROOT / src.lstrip("/")).exists(), f"checkout: arquivo referenciado ausente {src}")
 
 for arquivo in list(ROOT.rglob("*.html")) + list(ROOT.rglob("*.js")):
     if ".git" in arquivo.parts:
