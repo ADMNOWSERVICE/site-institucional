@@ -1600,3 +1600,43 @@ body.modal-aberto .whatsapp-flutuante {
     width: 100%;
   }
 }
+
+/* ========================= Páginas legais ========================== */
+.footer .footer-links {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.legal-pagina .produto-secao {
+  max-width: 980px;
+}
+
+.legal-pagina .produto-secao h3 {
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin: 24px 0 10px;
+  color: #fff;
+}
+
+.legal-pagina .produto-secao > p + p,
+.legal-pagina .produto-secao > p + ul,
+.legal-pagina .produto-secao > p + h3,
+.legal-pagina .produto-secao > ul + p,
+.legal-pagina .produto-secao > ul + ul,
+.legal-pagina .produto-secao > ul + h3 {
+  margin-top: 14px;
+}
+
+.legal-pagina .produto-secao .lista-regras {
+  margin-top: 8px;
+}
+
+.legal-pagina .legal-data {
+  color: #9a9a9a;
+  font-size: 12px;
+}
+
+.legal-pagina .produto-secao a {
+  color: var(--yellow);
+}

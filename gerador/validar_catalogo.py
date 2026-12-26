@@ -16,6 +16,9 @@ BASE = "https://nowservice.com.br"
 CATALOGO = ROOT / "fechaduras-digitais-franca" / "index.html"
 INSTALACAO = ROOT / "instalacao-fechadura-digital-franca" / "index.html"
 CHECKOUT = ROOT / "checkout" / "index.html"
+PRIVACIDADE = ROOT / "politica-de-privacidade" / "index.html"
+TERMOS = ROOT / "termos-de-uso" / "index.html"
+EXCLUSAO = ROOT / "exclusao-de-dados" / "index.html"
 
 falhas: list[str] = []
 conferidos = 0
@@ -69,12 +72,14 @@ item_list = next(s for s in schemas_catalogo if s.get("@type") == "ItemList")
 ok(len(item_list.get("itemListElement", [])) == len(produtos), "ItemList com contagem errada")
 
 sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
-ok(sitemap.count("<url>") == len(produtos) + 4, f"sitemap com {sitemap.count('<url>')} URLs")
+ok(sitemap.count("<url>") == len(produtos) + 7, f"sitemap com {sitemap.count('<url>')} URLs")
 ok(f"<loc>{BASE}/avaliacoes/</loc>" in sitemap, "sitemap: página de avaliações ausente")
 ok(
     f"<loc>{BASE}/instalacao-fechadura-digital-franca/</loc>" in sitemap,
     "sitemap: página de instalação ausente",
 )
+for caminho in ("/politica-de-privacidade/", "/termos-de-uso/", "/exclusao-de-dados/"):
+    ok(f"<loc>{BASE}{caminho}</loc>" in sitemap, f"sitemap: página legal ausente ({caminho})")
 ok("Sitemap: https://nowservice.com.br/sitemap.xml" in (ROOT / "robots.txt").read_text(encoding="utf-8"), "robots sem sitemap")
 
 for p in produtos:
@@ -328,6 +333,79 @@ for arquivo in list(ROOT.rglob("*.html")) + list(ROOT.rglob("*.js")):
         continue
     texto = arquivo.read_text(encoding="utf-8", errors="ignore")
     ok("5516982142629" not in texto, f"{arquivo.name}: telefone antigo presente")
+
+# Páginas legais para o app da Meta: privacidade, termos e exclusão de dados
+legais = [
+    (PRIVACIDADE, "/politica-de-privacidade/", "Política de Privacidade | Now Service", "Política de <em>Privacidade</em>"),
+    (TERMOS, "/termos-de-uso/", "Termos de Uso | Now Service", "Termos de <em>Uso</em>"),
+    (EXCLUSAO, "/exclusao-de-dados/", "Exclusão de Dados | Now Service", "Exclusão de <em>Dados</em>"),
+]
+for arquivo, caminho, titulo, h1 in legais:
+    ok(arquivo.exists(), f"falta página legal {caminho}")
+    if not arquivo.exists():
+        continue
+    html_legal = arquivo.read_text(encoding="utf-8")
+    texto_legal = html_mod.unescape(html_legal)
+    canonical = f"{BASE}{caminho}"
+    ok(f"<title>{titulo}</title>" in html_legal, f"{caminho}: title divergente")
+    ok(f'<link rel="canonical" href="{canonical}" />' in html_legal, f"{caminho}: canonical divergente")
+    ok(f'<meta property="og:url" content="{canonical}" />' in html_legal, f"{caminho}: og:url divergente")
+    ok('content="index,follow"' in html_legal, f"{caminho}: robots deveria ser index,follow")
+    ok(h1 in html_legal, f"{caminho}: H1 divergente")
+    ok(html_legal.count("<h1") == 1, f"{caminho}: H1 ausente/duplicado")
+    ok('name="description"' in html_legal, f"{caminho}: description ausente")
+    ok("atendimento@nowservice.com.br" in texto_legal, f"{caminho}: e-mail de contato ausente")
+    ok("(16) 98183-4327" in texto_legal, f"{caminho}: WhatsApp de contato ausente")
+    ok("/politica-de-privacidade/" in html_legal, f"{caminho}: link para a privacidade ausente")
+    ok("/termos-de-uso/" in html_legal, f"{caminho}: link para os termos ausente")
+    ok("/exclusao-de-dados/" in html_legal or caminho == "/exclusao-de-dados/", f"{caminho}: link para exclusão ausente")
+    try:
+        legais_schemas = [
+            json.loads(s)
+            for s in re.findall(r'<script type="application/ld\+json">(.*?)</script>', html_legal, re.S)
+        ]
+    except Exception as exc:  # noqa: BLE001
+        falhas.append(f"{caminho}: JSON-LD inválido: {exc}")
+        legais_schemas = []
+    legais_tipos = {s.get("@type") for s in legais_schemas}
+    ok({"LocalBusiness", "WebPage", "BreadcrumbList"} <= legais_tipos, f"{caminho}: schemas ausentes: {legais_tipos}")
+    lb_legal = next((s for s in legais_schemas if s.get("@type") == "LocalBusiness"), {})
+    ok(lb_legal.get("sameAs") == SAME_AS, f"{caminho}: LocalBusiness sem sameAs correto")
+    for href in set(re.findall(r'href="(/[^"#?]*)"', html_legal)):
+        if href == "/":
+            alvo = ROOT / "index.html"
+        elif href.endswith("/"):
+            alvo = ROOT / href.strip("/") / "index.html"
+        else:
+            alvo = ROOT / href.lstrip("/")
+        ok(alvo.exists(), f"{caminho}: link interno quebrado {href}")
+    for src in set(re.findall(r'src="(/[^"#?]*)"', html_legal)):
+        ok((ROOT / src.lstrip("/")).exists(), f"{caminho}: arquivo referenciado ausente {src}")
+
+priv_texto = html_mod.unescape(PRIVACIDADE.read_text(encoding="utf-8")) if PRIVACIDADE.exists() else ""
+for termo in ["LGPD", "Meta", "WhatsApp", "Supabase", "Render", "Resend", "Asaas", "Google", "DeepSeek", "SAIR", "30 dias", "15 dias"]:
+    ok(termo in priv_texto, f"privacidade: termo obrigatório ausente ({termo})")
+termos_texto = html_mod.unescape(TERMOS.read_text(encoding="utf-8")) if TERMOS.exists() else ""
+for termo in ["Regras comerciais", "R$ 150,00", "90 dias", "7 dias", "100 km", "não cobra pagamento online", "Franca/SP", "chaveiro geral"]:
+    ok(termo in termos_texto, f"termos: termo obrigatório ausente ({termo})")
+exclusao_texto = html_mod.unescape(EXCLUSAO.read_text(encoding="utf-8")) if EXCLUSAO.exists() else ""
+for termo in ["Exclusão", "SAIR", "STOP", "15 dias", "Meta", "opt-out", "tokens"]:
+    ok(termo in exclusao_texto, f"exclusão: termo obrigatório ausente ({termo})")
+
+# Rodapé com os links legais em todas as páginas HTML (inclusive home)
+for arquivo in ROOT.rglob("*.html"):
+    if ".git" in arquivo.parts:
+        continue
+    conteudo_html = arquivo.read_text(encoding="utf-8", errors="ignore")
+    for caminho in ("/politica-de-privacidade/", "/termos-de-uso/", "/exclusao-de-dados/"):
+        ok(
+            f'href="{caminho}"' in conteudo_html,
+            f"rodapé sem link legal {caminho} em {arquivo.relative_to(ROOT).as_posix()}",
+        )
+
+llms = (ROOT / "llms.txt").read_text(encoding="utf-8")
+for caminho in ("/politica-de-privacidade/", "/termos-de-uso/", "/exclusao-de-dados/"):
+    ok(f"{BASE}{caminho}" in llms, f"llms.txt: link legal ausente ({caminho})")
 
 # Sitemap contém catálogo e todas as URLs de produto
 ok(f"<loc>{BASE}/fechaduras-digitais-franca/</loc>" in sitemap, "sitemap: catálogo ausente")

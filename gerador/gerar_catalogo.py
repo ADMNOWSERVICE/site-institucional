@@ -41,6 +41,14 @@ INSTALACAO_PATH = "/instalacao-fechadura-digital-franca/"
 INSTALACAO_URL = f"{BASE_URL}{INSTALACAO_PATH}"
 CHECKOUT_PATH = "/checkout/"
 CHECKOUT_URL = f"{BASE_URL}{CHECKOUT_PATH}"
+PRIVACIDADE_PATH = "/politica-de-privacidade/"
+PRIVACIDADE_URL = f"{BASE_URL}{PRIVACIDADE_PATH}"
+TERMOS_PATH = "/termos-de-uso/"
+TERMOS_URL = f"{BASE_URL}{TERMOS_PATH}"
+EXCLUSAO_PATH = "/exclusao-de-dados/"
+EXCLUSAO_URL = f"{BASE_URL}{EXCLUSAO_PATH}"
+LEGAL_ATUALIZADO = "26 de dezembro de 2026"
+EMAIL_CONTATO = "atendimento@nowservice.com.br"
 CSV_PADRAO = Path(__file__).resolve().parent / "catalogo-completo-site.csv"
 FOTOS_PADRAO = ROOT.parent / "now-service-catalogo-fonte"
 
@@ -294,6 +302,9 @@ def footer_html() -> str:
         <a href="/#como-funciona">Como funciona</a>
         <a href="{zap(FLUTUANTE_MSG)}">WhatsApp</a>
         <a href="mailto:atendimento@nowservice.com.br">E-mail</a>
+        <a href="{PRIVACIDADE_PATH}">Privacidade</a>
+        <a href="{TERMOS_PATH}">Termos de uso</a>
+        <a href="{EXCLUSAO_PATH}">Exclusão de dados</a>
       </div>
       <div class="footer-atendimento">
         <div class="footer-atendimento-texto">
@@ -992,6 +1003,11 @@ Atendimento em Franca/SP e região num raio de 100 km.
 - Página de avaliações: {AVALIACOES_URL}
 - Avaliar a Now Service no Google: {GOOGLE_REVIEW_URL}
 
+## Páginas legais
+- Política de Privacidade: {PRIVACIDADE_URL}
+- Termos de Uso: {TERMOS_URL}
+- Exclusão de Dados: {EXCLUSAO_URL}
+
 ## Avaliações
 - Nota média no {AVALIACOES_FONTE}: {nota_br} de 5 ({total_label}), segundo o perfil da Now Service no {AVALIACOES_FONTE}.
 {linhas_avaliacoes.rstrip()}
@@ -1312,6 +1328,320 @@ def checkout_html(produtos: list[dict]) -> str:
 '''
 
 
+def pagina_legal_html(titulo, descricao, canonical, breadcrumb, eyebrow, h1, resumo, conteudo) -> str:
+    """Monta uma página legal estática com o mesmo cabeçalho, rodapé e SEO do site."""
+    og_img = f"{BASE_URL}/assets/hero-now-service-casa-alto-padrao.jpg"
+    og_alt = "Veículo da Now Service em frente a uma residência de alto padrão"
+    pagina_schema = {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": titulo,
+        "description": descricao,
+        "url": canonical,
+        "inLanguage": "pt-BR",
+        "isPartOf": {"@type": "WebSite", "name": "Now Service", "url": f"{BASE_URL}/"},
+        "publisher": {
+            "@type": "LocalBusiness",
+            "@id": f"{BASE_URL}/#localbusiness",
+            "name": "Now Service",
+            "url": f"{BASE_URL}/",
+        },
+    }
+    breadcrumb_schema = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Início", "item": f"{BASE_URL}/"},
+            {"@type": "ListItem", "position": 2, "name": breadcrumb, "item": canonical},
+        ],
+    }
+    return f'''{head_html(titulo, descricao, canonical, "website", og_img, og_alt, [localbusiness(), pagina_schema, breadcrumb_schema])}
+  <body>
+    {header_html("legal")}
+
+    <main class="catalogo-pagina legal-pagina">
+      <nav class="breadcrumb-wrap" aria-label="Trilha de navegação">
+        <ol class="breadcrumb">
+          <li><a href="/">Início</a></li>
+          <li aria-current="page">{esc(breadcrumb)}</li>
+        </ol>
+      </nav>
+
+      <section class="catalogo-hero" aria-labelledby="legal-titulo">
+        <p class="eyebrow">{esc(eyebrow)}</p>
+        <h1 id="legal-titulo">{h1}</h1>
+        <p class="catalogo-intro">{resumo}</p>
+      </section>
+
+      {conteudo}
+    </main>
+
+    {footer_html()}
+    {whatsapp_flutuante_html()}
+  </body>
+</html>
+'''
+
+
+def politica_privacidade_html() -> str:
+    """Política de Privacidade do site, do sistema Now Service e do app da Meta."""
+    titulo = "Política de Privacidade | Now Service"
+    descricao = (
+        "Política de Privacidade da Now Service: quais dados são tratados no site, no sistema "
+        "e nas integrações com a Meta (WhatsApp oficial, Instagram e Facebook), finalidades, "
+        "compartilhamento, retenção e direitos do titular (LGPD)."
+    )
+    msg_privacidade = zap("Olá! Gostaria de falar sobre privacidade e meus dados pessoais.")
+    conteudo = f'''
+      <section class="produto-secao" aria-labelledby="titulo-quem-somos">
+        <h2 id="titulo-quem-somos">Quem somos e abrangência</h2>
+        <p>A <strong>Now Service</strong> é uma empresa de instalação e manutenção em Franca/SP e região (raio de 100 km). Esta Política de Privacidade explica como tratamos dados pessoais no site <a href="{BASE_URL}/">nowservice.com.br</a>, no sistema de gestão e atendimento da empresa (painel, aplicativo do técnico, portal do cliente e chat) e nas integrações com a Meta (WhatsApp Business Platform / Cloud API, Instagram e Facebook).</p>
+        <p>Nós não oferecemos login com Facebook ou Instagram no site e não coletamos dados de perfil de usuários por meio de Facebook Login. O app da Meta é utilizado pela Now Service para publicar conteúdo nas suas próprias contas e Página e para enviar mensagens pelo WhatsApp oficial da empresa (número final 4327).</p>
+        <p class="legal-data">Última atualização: {LEGAL_ATUALIZADO}.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-dados">
+        <h2 id="titulo-dados">Dados pessoais que tratamos</h2>
+        <h3>Site institucional</h3>
+        <p>O site é informativo e não exige cadastro. A página de checkout monta o resumo do pedido no próprio navegador; os dados preenchidos nos campos opcionais (nome, telefone, cidade/bairro e observação) só saem do seu dispositivo quando você abre o WhatsApp com a mensagem pronta e envia a mensagem à Now Service. Também podemos receber mensagens, fotos e dados que você nos envie pelo WhatsApp, e-mail, telefone ou redes sociais.</p>
+        <h3>Sistema de gestão e atendimento</h3>
+        <ul class="lista-regras">
+          <li><strong>Cadastro e contatos:</strong> nome ou razão social, CPF/CNPJ ou outro documento informado, telefone, e-mail, endereço e pessoas de contato.</li>
+          <li><strong>Locais e equipamentos:</strong> endereço de atendimento, características do imóvel, equipamentos, marcas, modelos e números de série.</li>
+          <li><strong>Ordens de serviço e histórico:</strong> solicitações, agendamentos, fotos e vídeos, checklist, orçamentos, laudos, assinaturas de recebimento, garantias e histórico de atendimentos.</li>
+          <li><strong>Financeiro:</strong> cobranças, contratos, notas fiscais, boletos e dados de pagamento necessários à emissão e ao controle financeiro.</li>
+          <li><strong>Comunicações:</strong> mensagens de chat, e-mails enviados e recebidos pelo sistema e conversas de WhatsApp espelhadas no atendimento.</li>
+          <li><strong>Usuários do sistema:</strong> nome, e-mail, telefone, perfil de acesso, registros de login e trilha de auditoria das ações.</li>
+        </ul>
+        <h3>Integrações com a Meta e WhatsApp oficial</h3>
+        <ul class="lista-regras">
+          <li><strong>Contas e Página:</strong> identificadores da conta comercial do Instagram e da Página do Facebook da Now Service, publicações realizadas, links e dados de retorno das publicações. Os tokens de acesso ficam guardados como segredo, com acesso restrito ao administrador.</li>
+          <li><strong>WhatsApp oficial:</strong> número de telefone, nome de perfil do WhatsApp, conteúdo das mensagens recebidas, status de envio/entrega/leitura, identificadores da Meta e registros de consentimento (opt-in/opt-out).</li>
+        </ul>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-finalidades">
+        <h2 id="titulo-finalidades">Para que usamos e bases legais</h2>
+        <ul class="lista-regras">
+          <li><strong>Atendimento e execução de serviços:</strong> responder solicitações, elaborar orçamentos, agendar e executar ordens de serviço, prestar garantia e dar suporte (execução de contrato e procedimentos preliminares).</li>
+          <li><strong>Obrigações legais e regulatórias:</strong> emitir notas fiscais, controlar cobranças e manter registros exigidos pela legislação aplicável (cumprimento de obrigação legal ou regulatória).</li>
+          <li><strong>Segurança e melhoria:</strong> autenticar usuários, registrar auditoria, prevenir fraude e abuso e melhorar o sistema (legítimo interesse, com respeito aos seus direitos).</li>
+          <li><strong>Comunicações de utilidade:</strong> lembretes de agendamento e avisos de vencimento/cobrança pelo WhatsApp oficial, e-mail ou aplicativo, respeitando o opt-out.</li>
+          <li><strong>Marketing e avaliação:</strong> pedido de avaliação no Google e divulgação de produtos e serviços, quando houver consentimento (opt-in). O cliente pode cancelar a qualquer momento respondendo SAIR, PARAR ou STOP no WhatsApp ou pelos canais de contato abaixo.</li>
+        </ul>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-compartilhamento">
+        <h2 id="titulo-compartilhamento">Com quem compartilhamos</h2>
+        <p>Não vendemos dados pessoais. Para operar o site e o sistema, compartilhamos apenas o necessário com operadores e parceiros:</p>
+        <ul class="lista-regras">
+          <li><strong>Meta</strong> (WhatsApp Business Platform / Cloud API e Graph API do Instagram e Facebook): envio de mensagens, recebimento de respostas e status e publicação de conteúdo nas contas da Now Service.</li>
+          <li><strong>Supabase:</strong> banco de dados, autenticação e armazenamento de arquivos (fotos, laudos e evidências).</li>
+          <li><strong>Render:</strong> hospedagem do backend e dos serviços do sistema.</li>
+          <li><strong>Resend:</strong> envio de e-mails do sistema, como avisos e documentos ao cliente.</li>
+          <li><strong>Asaas:</strong> cobranças, boletos e emissão de notas fiscais, quando aplicável.</li>
+          <li><strong>Google:</strong> link de avaliação da empresa, além do carregamento das fontes tipográficas do site (Google Fonts).</li>
+          <li><strong>DeepSeek:</strong> geração automática de textos de marketing a partir de informações dos serviços e produtos, quando essa função é usada.</li>
+        </ul>
+        <p>Também podemos fornecer dados para cumprir ordem judicial, determinação de autoridade pública ou exercer direitos de defesa em processo, nos limites da lei.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-cookies">
+        <h2 id="titulo-cookies">Cookies, armazenamento local e terceiros</h2>
+        <p>O site institucional não usa cookies próprios de rastreamento, pixel de redes sociais ou ferramentas de analytics. O carregamento das fontes tipográficas do Google faz uma requisição aos servidores do Google. Ao clicar em links do WhatsApp, Instagram, Facebook ou Google, você passa a usar serviços de terceiros sujeitos às políticas deles.</p>
+        <p>A área autenticada do sistema mantém a sessão do usuário e pode usar armazenamento local do navegador para sessão e trabalho offline no aplicativo do técnico; esses dados ficam no dispositivo e são usados para autenticação e continuidade do trabalho.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-retencao">
+        <h2 id="titulo-retencao">Retenção dos dados</h2>
+        <p>Mantemos os dados durante a relação com o cliente e pelo prazo necessário ao atendimento, à garantia e ao cumprimento de obrigações legais, fiscais e regulatórias, bem como para defesa em processos. Registros de marketing e consentimentos são mantidos enquanto o consentimento estiver vigente ou enquanto necessário para comprovar o opt-out.</p>
+        <p>As conversas de chat são encerradas por inatividade e arquivadas após 30 dias do encerramento, conforme a configuração do sistema. Depois dos prazos aplicáveis, eliminamos ou anonimizamos os dados que não precisamos mais guardar.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-direitos">
+        <h2 id="titulo-direitos">Seus direitos (LGPD)</h2>
+        <p>Nos termos da Lei nº 13.709/2018 (LGPD), você pode solicitar a confirmação da existência de tratamento, o acesso aos dados, a correção de dados incompletos ou desatualizados, a anonimização, o bloqueio ou a eliminação de dados desnecessários ou tratados em desconformidade, a portabilidade, a eliminação dos dados tratados com base em consentimento, a informação sobre compartilhamentos, a revogação do consentimento e você pode peticionar perante a Autoridade Nacional de Proteção de Dados (ANPD).</p>
+        <ul class="lista-regras">
+          <li>E-mail: <a href="mailto:{EMAIL_CONTATO}">{EMAIL_CONTATO}</a> (assunto: Privacidade / Dados Pessoais).</li>
+          <li>WhatsApp: <a href="{esc(msg_privacidade)}" target="_blank" rel="noopener">(16) 98183-4327</a>.</li>
+        </ul>
+        <p>Podemos pedir uma confirmação de identidade para evitar o acesso ou a exclusão indevida de dados de outra pessoa. Respondemos em até 15 dias, prorrogáveis mediante justificativa, conforme o art. 19 da LGPD.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-seguranca">
+        <h2 id="titulo-seguranca">Segurança</h2>
+        <p>Usamos conexões criptografadas (HTTPS), perfis de acesso por usuário, controle de permissões no banco de dados, registro de auditoria e armazenamento de credenciais como segredos fora do código. Nenhum sistema é completamente livre de riscos; caso ocorra incidente relevante, adotamos as medidas de contenção, apuração e comunicação previstas na LGPD.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-internacional">
+        <h2 id="titulo-internacional">Transferência internacional</h2>
+        <p>Alguns provedores que contratamos podem processar dados em servidores fora do Brasil, inclusive nos Estados Unidos. Quando isso ocorre, buscamos contratar fornecedores que ofereçam garantias adequadas de proteção, nos termos da LGPD.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-menores">
+        <h2 id="titulo-menores">Menores de idade</h2>
+        <p>Os serviços da Now Service são direcionados a pessoas maiores de 18 anos. Não coletamos intencionalmente dados de crianças ou adolescentes; se identificarmos um cadastro nessa condição, adotaremos as providências para removê-lo ou obter a autorização legal necessária.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-contato-privacidade">
+        <h2 id="titulo-contato-privacidade">Alterações e contato</h2>
+        <p>Podemos atualizar esta política para refletir mudanças no site, no sistema ou na legislação; a data de atualização será sempre indicada no início desta página. Em caso de dúvida, fale com a Now Service pelo e-mail <a href="mailto:{EMAIL_CONTATO}">{EMAIL_CONTATO}</a> ou pelo WhatsApp (16) 98183-4327.</p>
+        <p>Veja também os <a href="{TERMOS_PATH}">Termos de Uso</a> e as instruções de <a href="{EXCLUSAO_PATH}">Exclusão de Dados</a>.</p>
+      </section>
+    '''
+    return pagina_legal_html(
+        titulo,
+        descricao,
+        PRIVACIDADE_URL,
+        "Política de Privacidade",
+        "Institucional",
+        "Política de <em>Privacidade</em>",
+        "Como a Now Service trata e protege os dados pessoais de clientes, visitantes do site e contatos feitos pelos canais oficiais, incluindo as integrações com a Meta e o WhatsApp oficial.",
+        conteudo,
+    )
+
+
+def termos_uso_html() -> str:
+    """Termos de Uso do site e dos serviços da Now Service."""
+    titulo = "Termos de Uso | Now Service"
+    descricao = (
+        "Termos de Uso do site nowservice.com.br e dos serviços da Now Service: regras do catálogo, "
+        "instalação, garantia, devolução, uso do site e contato."
+    )
+    msg_termos = zap("Olá! Gostaria de falar com a Now Service.")
+    conteudo = f'''
+      <section class="produto-secao" aria-labelledby="titulo-aceitacao">
+        <h2 id="titulo-aceitacao">Aceitação e objeto</h2>
+        <p>Estes Termos de Uso regulam o acesso e o uso do site <a href="{BASE_URL}/">nowservice.com.br</a>, mantido pela Now Service, empresa sediada em Franca/SP, e a contratação dos serviços e produtos oferecidos por meio dele. Ao navegar ou solicitar atendimento, você declara ter lido e concordado com estes termos e com a <a href="{PRIVACIDADE_PATH}">Política de Privacidade</a>.</p>
+        <p class="legal-data">Última atualização: {LEGAL_ATUALIZADO}.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-informacoes">
+        <h2 id="titulo-informacoes">Informações do site e catálogo</h2>
+        <p>O site apresenta informações sobre os serviços e um catálogo de fechaduras digitais, com preços, parcelas e condições. Fotos e imagens são ilustrativas. As informações não constituem oferta vinculante: preços, disponibilidade e prazos são confirmados no atendimento pelo WhatsApp (16) 98183-4327 antes de qualquer encomenda.</p>
+        <p>Marcas e modelos de terceiros citados (como Intelbras e Papaiz) pertencem aos seus respectivos titulares e são mencionados apenas para identificar os produtos comercializados, instalados ou assistidos pela Now Service.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-regras-comerciais">
+        <h2 id="titulo-regras-comerciais">Regras comerciais e condições de atendimento</h2>
+        <ul class="lista-regras">
+          <li>No catálogo, o preço já inclui o produto, a instalação e a configuração; para fechaduras de móveis, inclui o produto e a colocação.</li>
+          <li>Os produtos são sob encomenda: após a confirmação do pedido, a instalação é agendada em até uma semana. Não há instalação no mesmo dia nem no dia seguinte.</li>
+          <li>Atendimento em Franca/SP e região, num raio de 100 km, no local do cliente. Não enviamos produtos pelos Correios.</li>
+          <li>Devolução em 7 dias, com retirada pela empresa, observados os direitos do consumidor.</li>
+          <li>Garantia de instalação de 90 dias da Now Service. Depois desse prazo vale a garantia de fabricação do fabricante, acionada pelo cliente.</li>
+          <li>Instalação de fechadura comprada pelo cliente a partir de R$ 150,00, com valor final definido após avaliação das fotos. Instalação em porta de vidro é orçada à parte, sem preço fixo publicado. Não atendemos serviços de chaveiro geral.</li>
+          <li>Horários de atendimento: segunda a sexta, das 7h às 20h; sábado, das 7h às 13h; domingo e feriados não atendemos.</li>
+        </ul>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-checkout">
+        <h2 id="titulo-checkout">Checkout e pagamento</h2>
+        <p>O site não cobra pagamento online. A página de checkout separa os itens e quantidades enviados pelo carrinho e monta uma mensagem com o resumo do pedido; ao tocar no botão, o WhatsApp abre com os dados preenchidos para você enviar à Now Service. O pagamento e o agendamento são combinados diretamente no atendimento, conforme as formas acordadas entre as partes.</p>
+        <p>Os campos de nome, telefone, cidade/bairro e observação na página de checkout são opcionais e servem apenas para preencher a mensagem que você poderá enviar pelo WhatsApp.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-uso">
+        <h2 id="titulo-uso">Uso permitido</h2>
+        <p>Você se compromete a usar o site de forma lícita e de boa-fé. É proibido tentar burlar mecanismos de segurança, sobrecarregar o site, coletar dados automaticamente sem autorização, usar os canais para spam, fraude ou envio de conteúdo ilícito, ou se apresentar como representante da Now Service sem autorização.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-terceiros">
+        <h2 id="titulo-terceiros">Links e serviços de terceiros</h2>
+        <p>O site contém links para WhatsApp, Instagram, Facebook, Google e outros serviços de terceiros. Nós não controlamos esses serviços e não nos responsabilizamos pelas práticas, conteúdos ou políticas deles; o acesso ocorre sob a responsabilidade do usuário e sujeito aos termos de cada plataforma.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-propriedade">
+        <h2 id="titulo-propriedade">Propriedade intelectual</h2>
+        <p>Marca, logotipo, layout, textos, fotos próprias e demais conteúdos do site são de titularidade da Now Service ou de seus licenciantes. A reprodução, distribuição, modificação ou uso comercial sem autorização expressa é proibida, ressalvadas citações e cópias para uso pessoal e as hipóteses previstas em lei.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-privacidade-termos">
+        <h2 id="titulo-privacidade-termos">Privacidade e dados pessoais</h2>
+        <p>O tratamento de dados pessoais é descrito na <a href="{PRIVACIDADE_PATH}">Política de Privacidade</a>, e o procedimento para pedir exclusão está em <a href="{EXCLUSAO_PATH}">Exclusão de Dados</a>. Dúvidas sobre dados pessoais podem ser enviadas para <a href="mailto:{EMAIL_CONTATO}">{EMAIL_CONTATO}</a>.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-responsabilidade">
+        <h2 id="titulo-responsabilidade">Disponibilidade, alterações e responsabilidade</h2>
+        <p>Buscamos manter o site e as informações corretos e disponíveis, mas podem ocorrer interrupções temporárias, erros de digitação ou alterações de preços e catálogo. Nada nestes termos exclui ou limita direitos garantidos pela legislação de defesa do consumidor, nem responsabilidades por dolo ou culpa da Now Service.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-foro">
+        <h2 id="titulo-foro">Legislação, foro e contato</h2>
+        <p>Estes termos são regidos pelas leis brasileiras. Fica eleito o foro da comarca de Franca/SP para dirimir controvérsias, ressalvado o foro do domicílio do consumidor quando aplicável. Para falar conosco, use o e-mail <a href="mailto:{EMAIL_CONTATO}">{EMAIL_CONTATO}</a> ou o <a href="{esc(msg_termos)}" target="_blank" rel="noopener">WhatsApp (16) 98183-4327</a>.</p>
+      </section>
+    '''
+    return pagina_legal_html(
+        titulo,
+        descricao,
+        TERMOS_URL,
+        "Termos de Uso",
+        "Institucional",
+        "Termos de <em>Uso</em>",
+        "Condições para usar o site nowservice.com.br, consultar o catálogo e contratar os serviços de instalação e manutenção da Now Service.",
+        conteudo,
+    )
+
+
+def exclusao_dados_html() -> str:
+    """Instruções de exclusão de dados para titulares, clientes e usuários do app da Meta."""
+    titulo = "Exclusão de Dados | Now Service"
+    descricao = (
+        "Como solicitar a exclusão de dados pessoais tratados pela Now Service no site, no sistema "
+        "e no app da Meta (WhatsApp oficial, Instagram e Facebook), prazos e dados que precisam ser mantidos por lei."
+    )
+    msg_exclusao = zap("Olá! Gostaria de solicitar a exclusão dos meus dados pessoais.")
+    conteudo = f'''
+      <section class="produto-secao" aria-labelledby="titulo-escopo">
+        <h2 id="titulo-escopo">Sobre o app da Meta e os dados envolvidos</h2>
+        <p>A Now Service usa um app da Meta para duas finalidades: publicar conteúdo nas suas próprias contas do Instagram e na sua Página do Facebook (Graph API) e enviar mensagens e receber respostas pelo WhatsApp oficial da empresa (WhatsApp Business Platform / Cloud API). O site da Now Service não oferece login com Facebook ou Instagram e não coleta perfis por meio de Facebook Login.</p>
+        <p>Os dados que podem estar relacionados a esse uso são: identificadores das contas da empresa e das publicações; identificadores e tokens de acesso do app (guardados como segredo, com acesso restrito); e, no WhatsApp oficial, número de telefone, nome de perfil, conteúdo das mensagens, status de entrega/leitura, identificadores da Meta e registro de opt-in/opt-out. Clientes da Now Service também têm dados cadastrais, de atendimento, fotos, laudos e financeiro no sistema da empresa.</p>
+        <p class="legal-data">Última atualização: {LEGAL_ATUALIZADO}.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-como-pedir">
+        <h2 id="titulo-como-pedir">Como solicitar a exclusão dos seus dados</h2>
+        <p>Envie um pedido para um dos canais abaixo, informando seu nome e o telefone e/ou e-mail usado no atendimento para localizarmos o cadastro:</p>
+        <ul class="lista-regras">
+          <li>E-mail: <a href="mailto:{EMAIL_CONTATO}?subject=Exclus%C3%A3o%20de%20dados">{EMAIL_CONTATO}</a> — assunto “Exclusão de dados”.</li>
+          <li>WhatsApp: <a href="{esc(msg_exclusao)}" target="_blank" rel="noopener">(16) 98183-4327</a> — envie a mensagem solicitando a exclusão.</li>
+        </ul>
+        <p>Para sua segurança, podemos pedir uma confirmação de identidade antes de excluir os dados, evitando que terceiros apaguem informações de outra pessoa. Confirmamos o recebimento e respondemos em até 15 dias, prorrogáveis mediante justificativa, conforme o art. 19 da LGPD.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-whatsapp">
+        <h2 id="titulo-whatsapp">WhatsApp: parar mensagens e excluir o número</h2>
+        <p>Para deixar de receber mensagens de marketing e avaliação, responda <strong>SAIR</strong>, <strong>PARAR</strong> ou <strong>STOP</strong> na conversa com o WhatsApp oficial da Now Service: o sistema registra o opt-out e bloqueia novos envios. Mensagens de utilidade (agendamento e cobrança) também respeitam o opt-out. Para excluir o número e o histórico de mensagens do nosso sistema, envie o pedido de exclusão por e-mail ou WhatsApp informando o número usado.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-meta">
+        <h2 id="titulo-meta">Remover a autorização do app da Meta</h2>
+        <p>Você pode remover o acesso do app nas configurações da sua conta do Facebook (Configurações e privacidade &gt; Configurações &gt; Apps e sites) ou do Instagram, quando o app aparecer como conectado à sua conta. Ao remover, a autorização é invalidada. O conteúdo já publicado no Instagram ou no Facebook está nas plataformas da Meta: para apagá-lo, exclua a publicação diretamente na plataforma ou envie o pedido para que a Now Service remova as publicações que estiverem sob sua gestão. Também podemos revogar e excluir os tokens de acesso guardados no nosso sistema.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-o-que-apagamos">
+        <h2 id="titulo-o-que-apagamos">O que é excluído e o que pode ser mantido</h2>
+        <p>Atendido o pedido, excluímos ou anonimizamos os dados pessoais que não tenham mais fundamento legal para guarda, incluindo dados de contato, mensagens de marketing, registros de consentimento que não precisem ser mantidos para comprovar o opt-out e tokens de integração. Dados vinculados a ordens de serviço, garantias, notas fiscais e cobranças podem ser mantidos pelo prazo exigido pela legislação fiscal e consumerista ou para exercício regular de direitos em processo judicial ou administrativo; nesse caso, limitamos o tratamento ao mínimo necessário e informamos o motivo.</p>
+        <p>Dados de terceiros (por exemplo, de outra pessoa que não o titular) não são excluídos pelo pedido, e dados de plataformas da Meta seguem as políticas e ferramentas da própria Meta.</p>
+      </section>
+
+      <section class="produto-secao" aria-labelledby="titulo-confirmacao">
+        <h2 id="titulo-confirmacao">Confirmação e contato</h2>
+        <p>Ao concluir o procedimento, enviamos uma confirmação pelo canal informado no pedido (e-mail ou WhatsApp). Em caso de dúvida, fale com a Now Service pelo e-mail <a href="mailto:{EMAIL_CONTATO}">{EMAIL_CONTATO}</a> ou pelo WhatsApp (16) 98183-4327. Veja também a <a href="{PRIVACIDADE_PATH}">Política de Privacidade</a> e os <a href="{TERMOS_PATH}">Termos de Uso</a>.</p>
+      </section>
+    '''
+    return pagina_legal_html(
+        titulo,
+        descricao,
+        EXCLUSAO_URL,
+        "Exclusão de Dados",
+        "Institucional",
+        "Exclusão de <em>Dados</em>",
+        "Instruções para solicitar a exclusão de dados pessoais tratados pela Now Service, inclusive os relacionados ao app da Meta e ao WhatsApp oficial.",
+        conteudo,
+    )
+
+
 def otimizar_foto(origem: Path, destino: Path) -> tuple[int, int]:
     with Image.open(origem) as original:
         im = ImageOps.exif_transpose(original)
@@ -1393,8 +1723,20 @@ def main() -> None:
     checkout_path = site / CHECKOUT_PATH.strip("/") / "index.html"
     checkout_path.parent.mkdir(parents=True, exist_ok=True)
     checkout_path.write_text(checkout_html(produtos), encoding="utf-8")
+    privacidade_path = site / PRIVACIDADE_PATH.strip("/") / "index.html"
+    privacidade_path.parent.mkdir(parents=True, exist_ok=True)
+    privacidade_path.write_text(politica_privacidade_html(), encoding="utf-8")
+    termos_path = site / TERMOS_PATH.strip("/") / "index.html"
+    termos_path.parent.mkdir(parents=True, exist_ok=True)
+    termos_path.write_text(termos_uso_html(), encoding="utf-8")
+    exclusao_path = site / EXCLUSAO_PATH.strip("/") / "index.html"
+    exclusao_path.parent.mkdir(parents=True, exist_ok=True)
+    exclusao_path.write_text(exclusao_dados_html(), encoding="utf-8")
     (site / "llms.txt").write_text(llms_txt(), encoding="utf-8")
-    print(f"Avaliações: {avaliacoes_path}; instalação: {instalacao_path}; checkout: {checkout_path}; llms.txt escrito.")
+    print(
+        f"Avaliações: {avaliacoes_path}; instalação: {instalacao_path}; checkout: {checkout_path}; "
+        f"privacidade: {privacidade_path}; termos: {termos_path}; exclusão: {exclusao_path}; llms.txt escrito."
+    )
 
     hoje = dt.date.today().isoformat()
     urls = [
@@ -1402,6 +1744,9 @@ def main() -> None:
         (CATALOGO_URL, "0.9"),
         (INSTALACAO_URL, "0.8"),
         (AVALIACOES_URL, "0.7"),
+        (PRIVACIDADE_URL, "0.3"),
+        (TERMOS_URL, "0.3"),
+        (EXCLUSAO_URL, "0.3"),
     ]
     urls += [(f"{info['canonical']}", "0.8") for info in infos]
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']

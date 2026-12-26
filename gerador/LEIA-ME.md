@@ -38,8 +38,11 @@ Requer Python 3 e Pillow (`pip install pillow`). O gerador:
    `coupon` da URL, resolve os IDs do catálogo e encaminha o pedido ao WhatsApp
    (16) 98183-4327; usa o JSON de produtos embutido e os arquivos estáticos
    `checkout.js` e `checkout.css` da raiz, sem pagamento online);
-7. gera `sitemap.xml` (home, catálogo, instalação, avaliações + 37 produtos) e
-   `robots.txt`.
+7. gera as páginas legais para o app da Meta: `politica-de-privacidade/index.html`,
+   `termos-de-uso/index.html` e `exclusao-de-dados/index.html`, e coloca os três
+   links no rodapé de todas as páginas geradas;
+8. gera `sitemap.xml` (home, catálogo, instalação, avaliações, as três páginas
+   legais + 37 produtos) e `robots.txt`.
 
 ## Atualizar as avaliações do Google
 
@@ -63,9 +66,9 @@ Marca nova entra sozinha no filtro de marcas; tipo novo precisa ser mapeado em
 
 ## O que o gerador NÃO altera
 
-- `index.html` e `app.js` da home (links "Produtos"/"Avaliações" no menu/rodapé,
-  banner de fechaduras, link em "Fechaduras digitais" e a seção de prova social
-  com a avaliação real são editados à mão).
+- `index.html` e `app.js` da home (links "Produtos"/"Avaliações" e os três links
+  legais no rodapé, banner de fechaduras, link em "Fechaduras digitais" e a seção
+  de prova social com a avaliação real são editados à mão).
 - `catalogo.css`, `catalogo.js`, favicon e `CNAME`.
 - `checkout.js`, `checkout.css` e os ícones/fontes já existentes.
 
